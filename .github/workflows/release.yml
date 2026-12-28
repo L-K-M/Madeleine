@@ -17,8 +17,8 @@ jobs:
   release:
     name: Sign and publish
     runs-on: ubuntu-24.04
-    # Mozilla's signing usually takes a few minutes.
-    timeout-minutes: 30
+    # Mozilla usually signs within minutes. sign.mjs waits for 25 of them.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,23 +41,15 @@ jobs:
       - run: npm run lint -- --warnings-as-errors
       - run: npm test
 
-      # Firefox only installs what Mozilla has signed. Without the credentials the package
-      # can still be loaded temporarily, and its name says so.
-      - name: Package
+      # Firefox keeps only what Mozilla has signed, so without the keys there is no release.
+      # If this fails, run the job again once the reason is gone. It goes on where it stopped.
+      - name: Have Mozilla sign it
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: |
-          mkdir dist
-          if [ -n "$WEB_EXT_API_KEY" ] && [ -n "$WEB_EXT_API_SECRET" ]; then
-            npm run sign
-            mv web-ext-artifacts/*.xpi "dist/Madeleine-$GITHUB_REF_NAME-firefox.xpi"
-          else
-            echo "::warning::AMO_JWT_ISSUER and AMO_JWT_SECRET aren't set, so the package is not signed."
-            npm run build
-            mv web-ext-artifacts/*.zip "dist/Madeleine-$GITHUB_REF_NAME-firefox-unsigned.zip"
-          fi
+        run: npm run sign
 
+      # Installed copies look for updates.json in the latest release.
       - name: GitHub release
         uses: softprops/action-gh-release@v3
         with:

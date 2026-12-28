@@ -36,11 +36,9 @@ Madeleine waits a second before it saves a page, so that the page can finish bui
 
 You need Firefox 142 or newer on a computer and a Nogon server. Madeleine was tested with Nogon 0.22 and 0.23. It hasn't been tested on Android.
 
-**To try it**, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on…" and select `manifest.json` in this folder. Firefox removes it again when it closes.
+In Firefox, open the [latest release](https://github.com/L-K-M/Madeleine/releases/latest), click the `.xpi` file and choose "Add". It's signed by Mozilla, so Firefox keeps it. New versions install themselves.
 
-**To keep it**, you need a version signed by Mozilla, because Firefox doesn't install any other. Download the `.xpi` file from [Releases](https://github.com/L-K-M/Madeleine/releases) and open it in Firefox. Without a release, you can [sign it yourself](#releases).
-
-Firefox Developer Edition, Nightly and ESR also take the unsigned package from `npm run build` if you [set `xpinstall.signatures.required` to `false`](https://support.mozilla.org/kb/add-on-signing-in-firefox) in `about:config`. That goes for every extension, so signing is the better way.
+**To try a change of your own**, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on…" and select `manifest.json` in this folder. Firefox removes it again when it closes. If you install a release in the meantime, that one takes over with the next start of Firefox and keeps your settings and waiting pages.
 
 ## Set up
 
@@ -89,7 +87,7 @@ A page that's too large for Nogon is sent without pictures, and as plain text if
 - Every page with text that you look at for a second or longer in a normal window is saved, unless a rule keeps it out. **That includes pages you're signed in to, such as webmail or your bank.** Exclude what you don't want in Nogon, or turn off "Save pages automatically". You can also set a longer time than a second.
 - Some websites swap one page for the next without loading it anew. There it takes four seconds, because until then the old text may still be on screen. A few pages keep changing their address and never hold still that long. What they show later is saved only when you ask.
 - Private windows, Firefox's own pages, Nogon's pages and error pages are left out.
-- Pages go to your Nogon server and nowhere else. There are no statistics.
+- Pages go to your Nogon server and nowhere else. There are no statistics. Once a day, Firefox asks GitHub whether there's a new version of Madeleine.
 - With an `http://` address, pages and the token travel unencrypted. Use one only at home. For a server elsewhere, Madeleine uses HTTPS unless you type `http://` yourself. Addresses in a Tailscale network count as home, because it encrypts everything itself.
 - In another network, your address at home may belong to someone else's computer. If you've entered several addresses, Madeleine therefore asks who's there before it sends pages or the token, and only a Nogon gets them. Extra headers go along with that question. Someone who pretends to be Nogon would get everything. If that worries you, enter only the address in your Tailscale network. It works at home as well while Tailscale is on.
 - Waiting pages are stored in your Firefox profile, unencrypted, up to 5,000 pages or 500 MB. Beyond that the oldest ones make room, those you saved by hand last, and the popup tells you.
@@ -122,15 +120,17 @@ FIREFOX=/path/to/firefox GECKODRIVER=/path/to/geckodriver NOGON=/path/to/nogon n
 
 ## Releases
 
-`scripts/release.sh X.Y.Z --push` sets the version, tags it and pushes. The tag starts [`release.yml`](.github/workflows/release.yml), which has Mozilla sign the extension and publishes the `.xpi` file. For that the repository needs two secrets, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from your [Mozilla Add-ons account](https://addons.mozilla.org/developers/addon/api/key/). Without them, the release contains an unsigned package that can only be loaded temporarily.
+`scripts/release.sh X.Y.Z --push` sets the version, tags it and pushes. The tag starts [`release.yml`](.github/workflows/release.yml), which has Mozilla sign the extension and publishes it here. Copies that are already installed find it through `updates.json` in the latest release. Mozilla doesn't list the extension publicly.
 
-To sign it on your own computer with the same keys:
+The repository needs two secrets for that, `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, from your [Mozilla Add-ons account](https://addons.mozilla.org/developers/addon/api/key/).
+
+Mozilla usually signs within minutes, but it can take a day. If the workflow fails because of that or for another reason, run its job again later. It goes on where it stopped. Mozilla takes every version number only once, so a change always needs a new one.
+
+To sign on your own computer with the same keys:
 
 ```bash
 WEB_EXT_API_KEY=… WEB_EXT_API_SECRET=… npm run sign
 ```
-
-The extension isn't listed publicly either way.
 
 ## License
 
