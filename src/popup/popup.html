@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Madeleine</title>
+  <link rel="stylesheet" href="../ui/base.css">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <section id="page">
+    <h1><span id="heading" role="status"></span> <span id="when"></span></h1>
+    <p id="title"></p>
+    <div id="progress" hidden>
+      <progress aria-labelledby="amount"></progress>
+      <p id="amount" class="quiet"></p>
+    </div>
+    <p id="text"></p>
+    <div id="actions" class="row"></div>
+    <p id="note" role="status" hidden><span></span> <button class="plain" hidden></button></p>
+    <details id="more" hidden>
+      <summary>Label and rules</summary>
+      <form id="label">
+        <label for="label-text">Label for this page</label>
+        <div class="row">
+          <input id="label-text" type="text" autocomplete="off" maxlength="100">
+          <button>Set label</button>
+        </div>
+      </form>
+      <div class="row">
+        <button id="never-page">Never save this page</button>
+        <button id="never-site"></button>
+      </div>
+    </details>
+  </section>
+
+  <section id="trouble" hidden>
+    <h2><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6 15.2 14.4H.8z"/><path d="M8 6v4M8 12.2v.1"/></svg><span></span></h2>
+    <p></p>
+    <div class="row">
+      <button id="try">Try now</button>
+      <button id="fix" hidden></button>
+      <span id="next" class="quiet"></span>
+    </div>
+  </section>
+
+  <section id="queue" hidden>
+    <div class="head">
+      <h2></h2>
+      <button id="show-all" class="plain">Show all</button>
+    </div>
+    <ul></ul>
+    <p id="dropped" hidden><span></span> <button class="plain">Dismiss</button></p>
+    <p id="unsaved" hidden>Firefox can’t write to its storage, so waiting pages are lost when it closes. The disk may be full.</p>
+  </section>
+
+  <section id="recent" hidden>
+    <h2>Recent pages</h2>
+    <ul></ul>
+  </section>
+
+  <footer>
+    <label for="auto">Save pages automatically <input id="auto" type="checkbox" role="switch"></label>
+    <div class="row">
+      <button id="settings" class="plain">Settings</button>
+      <button id="open" class="plain">Open Nogon</button>
+    </div>
+  </footer>
+</body>
+</html>

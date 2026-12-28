@@ -1,0 +1,21 @@
+{
+  "name": "madeleine",
+  "private": true,
+  "license": "Unlicense",
+  "description": "Firefox extension that saves the pages you read to a Nogon server.",
+  "type": "module",
+  "scripts": {
+    "lint": "web-ext lint",
+    "types": "tsc --noEmit",
+    "test": "node --test 'test/unit/*.test.js'",
+    "test:browser": "node --test --test-concurrency=4 'test/browser/*.test.js'",
+    "build": "web-ext build",
+    "sign": "web-ext sign --channel=unlisted",
+    "start": "web-ext run"
+  },
+  "devDependencies": {
+    "@types/firefox-webext-browser": "^143.0.0",
+    "typescript": "^5.9.0",
+    "web-ext": "^10.7.0"
+  }
+}

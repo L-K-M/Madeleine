@@ -1,0 +1,99 @@
+/* Shared by the popup and the settings page. Colours by role; the accent is the crust of the madeleine. */
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#ffffff, #2b2a33);
+  --text: light-dark(#15141a, #fbfbfe);
+  --quiet: light-dark(#5b5b66, #bfbfc9);
+  --line: light-dark(#dcdce3, #4a4954);
+  --edge: light-dark(#85858f, #8f8f9d);
+  --hover: light-dark(#f0f0f4, #3b3a45);
+  --accent: light-dark(#8a4b0f, #f0b45a);
+  --on-accent: light-dark(#ffffff, #2a1903);
+  --accent-hover: light-dark(#713c0a, #f7c47a);
+  --bad: light-dark(#b3261e, #ff9a8f);
+  --warn: light-dark(#b45309, #ffbd4f);
+  --focus: light-dark(#0060df, #00ddff);
+  font: 13px/1.45 system-ui, sans-serif;
+  color: var(--text);
+  background: var(--back);
+}
+*, ::before, ::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1, h2 { text-wrap: balance; }
+a { color: var(--accent); }
+.quiet { color: var(--quiet); }
+
+button, input, select { font: inherit; color: inherit; }
+button {
+  min-height: 32px;
+  padding: 5px 13px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+button:hover { background: var(--hover); }
+button.main { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.main:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+button.plain { padding-inline: 8px; border-color: transparent; color: var(--accent); }
+button[aria-disabled] { opacity: .6; cursor: default; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+input:is([type=text], [type=password], [type=url]), select {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--back);
+}
+input[aria-invalid=true] { border-color: var(--bad); }
+
+/* A switch that is still a checkbox to the keyboard and to screen readers. */
+input[role=switch] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 2px 0;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+input[role=switch]::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 12px;
+  border-radius: 6px;
+  background: var(--edge);
+  transition: translate .12s;
+}
+input[role=switch]:checked { border-color: var(--accent); background: var(--accent); }
+input[role=switch]:checked::before { translate: 14px; background: var(--on-accent); }
+input:disabled, select:disabled { opacity: .5; cursor: default; }
+
+progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+progress::-moz-progress-bar { border-radius: 3px; background: var(--accent); }
+progress:indeterminate::-moz-progress-bar { width: 35%; animation: wander 1.6s ease-in-out infinite alternate; }
+@keyframes wander { from { margin-inline-start: 0; } to { margin-inline-start: 65%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; }
+  progress:indeterminate::-moz-progress-bar { width: 100%; opacity: .5; animation: none; }
+}
+@media (pointer: coarse) {
+  button, select, input:is([type=text], [type=password], [type=url]) { min-height: 44px; }
+}

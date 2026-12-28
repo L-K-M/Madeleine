@@ -1,0 +1,135 @@
+name: GoodPrompt PR Review
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+# One review per PR at a time; superseded reviews of an outdated diff are
+# worthless, so cancel them. Keyed on the PR number — for pull_request_target
+# github.ref is the base branch, which would collide across PRs.
+concurrency:
+  group: zai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Review PR with GoodPrompt
+    # A ZAI_REVIEW_RUNNER repository variable (e.g. truenas) moves the review
+    # to self-hosted runners with that label; unset, GitHub hosts it.
+    runs-on: ${{ vars.ZAI_REVIEW_RUNNER || 'ubuntu-latest' }}
+    # Backstop only. The review step below carries the real budget and is
+    # shorter, so it always fires first. That keeps running out of time a step
+    # failure, which the reporting step can act on, and leaves "cancelled" to
+    # mean only what the concurrency group above means by it: a newer push took
+    # over.
+    timeout-minutes: 180
+    # pull_request_target exposes repository secrets and a write-capable token.
+    # Never run this privileged job for branches from untrusted forks.
+    if: >-
+      ${{ github.event.pull_request.draft == false &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
+    env:
+      ZAI_API_KEY: ${{ secrets.GOODPROMPT_API_KEY }}
+    steps:
+      - name: Record when the review started
+        if: ${{ env.ZAI_API_KEY != '' }}
+        run: echo "REVIEW_STARTED_AT=$(date -u +%s)" >> "$GITHUB_ENV"
+
+      - name: GoodPrompt Code Review
+        id: review
+        if: ${{ env.ZAI_API_KEY != '' }}
+        # Each patch chunk makes a sequential gateway request. At the
+        # 31-minute cap, this 170-minute step can complete at most
+        # 5 requests. Measure GoodPrompt latency on large full PRs.
+        timeout-minutes: 170
+        # Pin privileged third-party actions to an immutable commit.
+        uses: L-K-M/zai-code-review@9a678e2433169a4dbed43cd7970032504bd16a4c
+        with:
+          ZAI_API_KEY: ${{ env.ZAI_API_KEY }}
+          # Owner-approved GoodPrompt receives PR diffs and this gateway key.
+          # Verified at 9a678e24: ZAI_API_URL is the primary HTTPS endpoint.
+          # Recheck input behavior before changing the action pin or URL.
+          ZAI_API_URL: https://prompt.pyramid-deliveries.ch/v1/chat/completions
+          ZAI_MODEL: review-deep
+          ZAI_MODEL_FAST: review-initial
+          ZAI_STREAM_FAST: 'false'
+          ZAI_MAX_OUTPUT_TOKENS: 32768
+          # GoodPrompt allows 30 minutes per request; 31 adds network margin.
+          ZAI_REQUEST_TIMEOUT_SECONDS: 1860
+          # A follow-up round reviews the delta since the last fully reviewed
+          # head plus a bounded rotating sample of the rest, so a PR that gets
+          # eight review rounds does not re-review all of itself eight times.
+          # The first review of a PR has no state to compare against and still
+          # runs full; confirm its budget with measured runs. Override per
+          # PR with a zai-review:full / zai-review:hybrid / zai-review:incremental
+          # label, applied before the push that triggers the next review.
+          ZAI_REVIEW_MODE: hybrid
+          # Left at the action's own default. Raising it to cut the request
+          # count backfires: at 25000, three of Seance PR #89's 17 chunks spent the
+          # whole 32768-token output budget on reasoning and returned no review
+          # at all (finish reason "length", 116k to 123k reasoning characters),
+          # and each of those cost a wasted request plus the two smaller ones
+          # the action then retries with. Bigger chunks would hit that more
+          # often, not less.
+          MAX_CHUNK_CHARS: 25000
+          ZAI_REVIEWER_NAME: GoodPrompt Code Review
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Report an unfinished review on the PR
+        # A failed review step means this revision got no findings, whether the
+        # budget ran out or every chunk failed. Say so on the PR: silence is
+        # otherwise indistinguishable from a reviewer that found nothing.
+        # Cancellations are excluded deliberately, because the concurrency group
+        # cancels a superseded run on every new push and that is not a failure.
+        if: ${{ !cancelled() && steps.review.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+          # Keep in step with the review step's timeout-minutes above.
+          REVIEW_BUDGET_MINUTES: "170"
+        run: |
+          set -euo pipefail
+
+          started_at="${REVIEW_STARTED_AT:-}"
+          if [ -n "$started_at" ]; then
+            elapsed_minutes=$(( ( $(date -u +%s) - started_at ) / 60 ))
+            if [ "$elapsed_minutes" -ge "$(( REVIEW_BUDGET_MINUTES - 2 ))" ]; then
+              summary="ran out of time after ${elapsed_minutes} minutes, against its ${REVIEW_BUDGET_MINUTES} minute budget"
+            else
+              summary="failed after ${elapsed_minutes} minutes"
+            fi
+          else
+            summary="did not finish"
+          fi
+
+          notice="${RUNNER_TEMP}/review-unfinished.md"
+          {
+            echo "### GoodPrompt Code Review did not finish"
+            echo
+            echo "The reviewer ${summary}, so this revision has no findings. Read the missing review as missing, not as a clean one."
+            echo
+            echo "[Workflow run](${RUN_URL})"
+            echo
+            echo "The reviewer sends one model request per chunk of the diff and waits each one out, so its wall clock tracks the size of the change. If this repeats, split the pull request or raise the budget in \`.github/workflows/zai-code-review.yml\`."
+          } > "$notice"
+
+          cat "$notice" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=GoodPrompt review did not finish::The reviewer ${summary}. No findings were posted for this revision."
+
+          gh api --method POST \
+            "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+            -F "body=@${notice}"
+
+      - name: Skip when GoodPrompt key is unavailable
+        if: ${{ env.ZAI_API_KEY == '' }}
+        run: echo "::warning title=GoodPrompt review skipped::GOODPROMPT_API_KEY is not configured; automated review is disabled for this PR."

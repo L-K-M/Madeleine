@@ -1,0 +1,91 @@
+{
+  "manifest_version": 3,
+  "name": "Madeleine",
+  "version": "0.2.0",
+  "description": "Saves the pages you read to your own Nogon server, keeps them safe while the server is slow or away, and shows how each one is doing.",
+  "homepage_url": "https://github.com/L-K-M/Madeleine",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "madeleine@lkmc.ch",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": [
+          "browsingActivity",
+          "websiteContent",
+          "searchTerms"
+        ]
+      }
+    }
+  },
+  "incognito": "not_allowed",
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "unlimitedStorage",
+    "webRequest",
+    "webRequestBlocking"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  },
+  "background": {
+    "scripts": [
+      "src/background/main.js"
+    ],
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "src/content/address.js",
+        "src/content/page.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.google.com/search*",
+        "https://duckduckgo.com/*",
+        "https://noai.duckduckgo.com/*",
+        "https://kagi.com/search*",
+        "https://search.brave.com/search*",
+        "https://www.ecosia.org/search*"
+      ],
+      "js": [
+        "src/content/search.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Madeleine",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": "icons/madeleine.svg"
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "save-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Save this page to Nogon now"
+    }
+  },
+  "icons": {
+    "48": "icons/madeleine.svg",
+    "96": "icons/madeleine.svg",
+    "128": "icons/madeleine.svg"
+  }
+}
