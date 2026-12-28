@@ -36,7 +36,7 @@ Madeleine waits a second before it saves a page, so that the page can finish bui
 
 You need Firefox 142 or newer on a computer and a Nogon server. Madeleine was tested with Nogon 0.22 and 0.23. It hasn't been tested on Android.
 
-In Firefox, open the [latest release](https://github.com/L-K-M/Madeleine/releases/latest), click the `.xpi` file and choose "Add". It's signed by Mozilla, so Firefox keeps it. New versions install themselves.
+In Firefox, open the [latest release](https://github.com/L-K-M/Madeleine/releases/latest) and click the `.xpi` file, then "Continue to Installation" and "Add". It's signed by Mozilla, so Firefox keeps it. New versions install themselves.
 
 **To try a change of your own**, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on…" and select `manifest.json` in this folder. Firefox removes it again when it closes. If you install a release in the meantime, that one takes over with the next start of Firefox and keeps your settings and waiting pages.
 

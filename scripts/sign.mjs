@@ -12,7 +12,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { join, relative } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
@@ -23,7 +23,6 @@ const WEB_EXT = join(ROOT, 'node_modules/.bin/web-ext');
 const HICCUPS = 12;
 
 const { values: options } = parseArgs({ options: {
-  out: { type: 'string', default: join(ROOT, 'dist') },
   /** Seconds to wait for Mozilla's approval. */
   patience: { type: 'string', default: '1500' },
   /** Seconds between two questions. */
@@ -90,9 +89,15 @@ async function main(work) {
 
   if (await ask()) console.log(`Mozilla already has ${version}.`);
   else {
-    const { status } = spawnSync(WEB_EXT, ['sign', '--channel=unlisted', '--approval-timeout=0'], { cwd: ROOT, stdio: 'inherit' });
+    const { status, signal, error } = spawnSync(WEB_EXT, ['sign', '--channel=unlisted', '--approval-timeout=0'], { cwd: ROOT, stdio: 'inherit' });
+    if (error) throw new Error(`web-ext doesn't start (${error.message}). "npm install" gets it.`);
+    // It would use the same upload again next time, however old that is by then.
+    rmSync(join(ROOT, '.amo-upload-uuid'), { force: true });
     // If only the answer got lost, Mozilla has the version all the same.
-    if (status !== 0 && !await ask()) throw new Error(`Mozilla hasn't taken ${version}. The reason is above.`);
+    if (status !== 0 && !await ask()) {
+      if (signal) throw new Error(`web-ext was stopped by ${signal} before Mozilla took ${version}. Run this again.`);
+      throw new Error(`Mozilla hasn't taken ${version}. The reason is above.`);
+    }
   }
 
   console.log('Waiting for Mozilla to approve it.');
@@ -113,7 +118,7 @@ async function main(work) {
 
   const xpi = `${name}-v${version}-firefox.xpi`;
   const update = { version, update_link: `${home}/releases/download/v${version}/${xpi}`, update_hash: hash, applications: { gecko: { strict_min_version } } };
-  const out = resolve(options.out);
+  const out = join(ROOT, 'dist');
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, xpi), signed);
   writeFileSync(join(out, 'updates.json'), `${JSON.stringify({ addons: { [id]: { updates: [update] } } }, null, 2)}\n`);

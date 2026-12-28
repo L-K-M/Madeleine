@@ -6,7 +6,7 @@ A Firefox extension (Manifest V3) that saves visited pages to a Nogon server. Th
 
 - Node 22 or newer, for the tools only. The extension has no dependencies and no build step: what's in `src/` ships as it is.
 - Types are written as JSDoc comments and checked by `tsc`. Shared shapes are in `src/types.d.ts`, which doesn't ship.
-- `web-ext-config.cjs` decides what goes into the package. Add new top-level files that don't belong there to its list.
+- `web-ext-config.cjs` names what goes into the package. Everything else stays out.
 
 ## Commands
 
@@ -132,10 +132,11 @@ Nogon and its extension are licensed under the AGPL 3.0. Don't copy code from th
 
 - `release.yml` runs `scripts/sign.mjs` for every tag. It needs the secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, the keys to the owner's account at Mozilla. Without them it fails: an unsigned package is of no use to anybody.
 - Mozilla takes a version only once, and `web-ext sign` can't pick up what it has begun. `sign.mjs` can, so a failed release is repeated with "Re-run jobs", not with a new version. It releases nothing that differs from the tagged commit.
-- Mozilla changes nothing in the package except the line break at the end of `manifest.json`, and it adds `META-INF/`.
+- What Mozilla signs differs from the package only in the line break at the end of `manifest.json` and in `META-INF/`. `sign.mjs` relies on that when it compares the two.
 - Installed copies look for `updates.json` at the `update_url` in their manifest, forever. That address, the repository's name and the names of the files in a release must not change without need. Whoever has a version without `update_url` has to install the next one by hand.
 - In `updates.json` Firefox reads the oldest supported version from `applications.gecko`. It doesn't know `browser_specific_settings` there.
 - An update takes effect at once. Firefox restarts the background and closes the settings page. Open websites stay as they are and get the new content scripts. What Nogon has is remembered only until Firefox closes or the extension is updated, so a page that somebody looks at again after that is sent once more.
+- A version with an additional permission that Firefox has words for, such as `tabs`, waits until the user agrees. Until then the old one keeps running. `webRequestBlocking` isn't one of them.
 - If a signed version is installed while the same extension is loaded temporarily, the temporary one stays in use until Firefox is closed. After that the signed one takes over, with the storage.
 
 ## Interface

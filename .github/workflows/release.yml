@@ -55,4 +55,6 @@ jobs:
         with:
           generate_release_notes: true
           fail_on_unmatched_files: true
+          # If two releases overlap, the higher version is the latest, not the one approved last.
+          make_latest: legacy
           files: dist/*

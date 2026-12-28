@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +19,15 @@ const folder = mkdtempSync(join(tmpdir(), 'madeleine-sign-test-'));
 after(() => rmSync(folder, { recursive: true, force: true }));
 let count = 0;
 const fresh = () => join(folder, String(++count));
+
+/** A copy of the project with things lying around, because the script leaves its results where it is. */
+const project = fresh();
+for (const name of ['LICENSE', 'README.md', 'manifest.json', 'package.json', 'web-ext-config.cjs', 'icons', 'scripts', 'src']) cpSync(join(ROOT, name), join(project, name), { recursive: true });
+symlinkSync(join(ROOT, 'node_modules'), join(project, 'node_modules'));
+mkdirSync(join(project, 'notes'));
+writeFileSync(join(project, 'notes/private.txt'), 'Not for Mozilla.');
+const DIST = join(project, 'dist');
+const released = () => existsSync(DIST) ? readdirSync(DIST).sort() : [];
 
 /** Packs like Mozilla: with a signature, and without the line break at the end of the manifest. @param {Buffer} upload @param {Record<string, string>} [changes] */
 function signed(upload, changes = {}) {
@@ -38,7 +47,7 @@ function signed(upload, changes = {}) {
 /** What `web-ext` makes of this folder. */
 const built = (() => {
   const work = fresh();
-  execFileSync(join(ROOT, 'node_modules/.bin/web-ext'), ['build', '--artifacts-dir', work, '--filename', 'a.zip'], { cwd: ROOT });
+  execFileSync(join(project, 'node_modules/.bin/web-ext'), ['build', '--artifacts-dir', work, '--filename', 'a.zip'], { cwd: project });
   return readFileSync(join(work, 'a.zip'));
 })();
 
@@ -97,19 +106,15 @@ await new Promise((resolve) => amo.listen(0, '127.0.0.1', () => resolve(undefine
 after(() => amo.close());
 const address = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (amo.address()).port}/api/v5/`;
 
-/** Runs the script like the release does. @param {{ out?: string, patience?: number, env?: NodeJS.ProcessEnv }} [how] */
-async function sign({ out = fresh(), patience = 20, env = {} } = {}) {
-  const child = spawn(process.execPath, ['scripts/sign.mjs', '--out', out, '--patience', String(patience), '--pause', '0.05'], {
-    cwd: ROOT, env: { ...process.env, GITHUB_ACTIONS: '', WEB_EXT_API_KEY: KEY, WEB_EXT_API_SECRET: SECRET, WEB_EXT_AMO_BASE_URL: address, ...env },
+/** Runs the script like the release does. @param {{ patience?: number, env?: NodeJS.ProcessEnv }} [how] */
+async function sign({ patience = 20, env = {} } = {}) {
+  const child = spawn(process.execPath, ['scripts/sign.mjs', '--patience', String(patience), '--pause', '0.05'], {
+    cwd: project, env: { ...process.env, GITHUB_ACTIONS: '', WEB_EXT_API_KEY: KEY, WEB_EXT_API_SECRET: SECRET, WEB_EXT_AMO_BASE_URL: address, ...env },
   });
   let said = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { said += chunk; });
   const code = await new Promise((resolve) => child.on('close', resolve));
-  let files = /** @type {string[]} */ ([]);
-  try {
-    files = readdirSync(out).sort();
-  } catch {}
-  return { code, said, files, out };
+  return { code, said, files: released() };
 }
 /** Mozilla approves after so many questions. @param {number} questions */
 const approveAfter = (questions) => (/** @type {string} */ asked) => {
@@ -122,21 +127,23 @@ beforeEach(() => {
   uploads.clear();
   twist = () => {};
   damage = false;
-  // Where web-ext remembers what it has uploaded. The stand-in has forgotten it.
-  rmSync(join(ROOT, '.amo-upload-uuid'), { force: true });
+  rmSync(DIST, { recursive: true, force: true });
 });
-after(() => rmSync(join(ROOT, '.amo-upload-uuid'), { force: true }));
 
 test('a new version is handed in, waited for and put down with what installed copies need to know', async () => {
   twist = approveAfter(3);
-  const { code, said, files, out } = await sign();
+  const { code, said, files } = await sign();
   assert.equal(code, 0, said);
   assert.equal(handedIn, 1);
   assert.deepEqual(files, [XPI, 'updates.json']);
-  const xpi = readFileSync(join(out, XPI));
+  const xpi = readFileSync(join(DIST, XPI));
   assert.deepEqual(xpi, known?.content);
+  writeFileSync(join(folder, 'uploaded.zip'), /** @type {Buffer} */ (uploads.get('upload-0')));
+  const contents = execFileSync('unzip', ['-Z1', join(folder, 'uploaded.zip')], { encoding: 'utf8' }).split('\n').filter((path) => path && !path.endsWith('/'));
+  assert.deepEqual(contents.filter((path) => !/^(LICENSE|manifest\.json|icons\/.+\.svg|src\/.+\.(js|html|css))$/.test(path)), []);
+  assert.ok(contents.includes('LICENSE'));
 
-  const { addons } = JSON.parse(readFileSync(join(out, 'updates.json'), 'utf8'));
+  const { addons } = JSON.parse(readFileSync(join(DIST, 'updates.json'), 'utf8'));
   assert.deepEqual(addons, { [id]: { updates: [{
     version,
     update_link: `https://github.com/L-K-M/Madeleine/releases/download/v${version}/${XPI}`,
@@ -192,9 +199,12 @@ test('what Mozilla turns down, does not take or damages on the way is not releas
 
   known = undefined;
   twist = (asked) => asked.startsWith('PUT') ? { status: 400, json: { version: ['The developer agreement has changed.'] } } : undefined;
-  result = await sign();
-  assert.match(result.said, /The developer agreement has changed[\s\S]+Mozilla hasn't taken .+\. The reason is above/);
-  assert.equal(result.code, 1);
+  for (let i = 1; i < 3; i++) {
+    result = await sign();
+    assert.match(result.said, /The developer agreement has changed[\s\S]+Mozilla hasn't taken .+\. The reason is above/);
+    assert.equal(result.code, 1);
+    assert.equal(uploads.size, i, 'each try uploads anew');
+  }
 
   known = { status: 'public', content: signed(built) };
   twist = () => {};
@@ -215,4 +225,28 @@ test('missing and wrong keys are called that, also at the top of a run on GitHub
   assert.equal(result.code, 1);
   assert.equal(uploads.size, 0);
   assert.ok(!result.said.includes('wrong'), 'the secret stays out of the log');
+});
+
+test('a web-ext that cannot start or is killed is not mistaken for Mozilla', async () => {
+  const modules = join(project, 'node_modules');
+  const restore = () => {
+    rmSync(modules, { recursive: true, force: true });
+    symlinkSync(join(ROOT, 'node_modules'), modules);
+  };
+  rmSync(modules, { recursive: true, force: true });
+  try {
+    let result = await sign();
+    assert.match(result.said, /web-ext doesn't start/);
+    assert.doesNotMatch(result.said, /Mozilla hasn't taken/);
+    assert.equal(result.code, 1);
+
+    mkdirSync(join(modules, '.bin'), { recursive: true });
+    writeFileSync(join(modules, '.bin', 'web-ext'), '#!/bin/sh\nkill -TERM $$\n', { mode: 0o755 });
+    result = await sign();
+    assert.match(result.said, /web-ext was stopped by SIGTERM/);
+    assert.doesNotMatch(result.said, /Mozilla hasn't taken/);
+    assert.equal(result.code, 1);
+  } finally {
+    restore();
+  }
 });
