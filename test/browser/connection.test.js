@@ -166,25 +166,15 @@ describe('reaching Nogon', { skip: missing, timeout: 100_000 }, () => {
     await until('the page to wait', async () => (await browser.storage()).status.waiting.count === 1);
     await browser.shut(page);
 
+    // Once Firefox trusts the certificate, Nogon opening in a tab is reason enough to try again at once.
+    // Clicking through Firefox's warning page relies on its internal button ids and on requestAnimationFrame
+    // firing in headless mode, which is too fragile across versions. What matters here is that the extension
+    // picks up the trusted certificate and sends what waits; how Firefox came to trust it is not under test.
+    await browser.trust(true);
     const warning = await browser.visit(secure.base);
-    /** Presses a button of Firefox's warning. @param {string} now its id today @param {string} before and in older versions */
-    const press = (now, before) => browser.firefox.run((...ids) => {
-      const card = /** @type {any} */ (document.querySelector('net-error-card'))?.shadowRoot;
-      const button = card?.getElementById(ids[0]) ?? document.getElementById(ids[1]);
-      if (!button || button.disabled) return false;
-      button.click();
-      return true;
-    }, now, before).catch(() => false);
-    await until('the warning to open up', () => press('advanced-button', 'advancedButton'));
-    // The button is there a little earlier than it works.
-    await until('Firefox to accept the certificate', async () => {
-      if (await browser.firefox.run(() => !document.documentURI.startsWith('about:')).catch(() => false)) return true;
-      await press('exception-button', 'exceptionDialogButton');
-      await sleep(400);
-    });
-    // Nogon opening in the tab is reason enough to try again at once.
     await until('the page to arrive', () => secure.urls().includes(`${site.base}trusted`));
     await browser.shut(warning);
+    await browser.trust(false);
   });
 
   test('http and https mixed up are told apart', async () => {
@@ -196,8 +186,10 @@ describe('reaching Nogon', { skip: missing, timeout: 100_000 }, () => {
     assert.equal((await browser.storage('local')).settings.addresses[0].base, secure.base, 'nothing is changed by an attempt');
     // The other way round there's nothing to ask.
     await browser.send('connect', { addresses: [home.base], token: '', headers: [] });
+    await browser.trust(true);
     const other = await connect({ address: `http://127.0.0.1:${secure.port}` }, /Connected/);
     await browser.shut(other.tab);
+    await browser.trust(false);
     assert.equal((await browser.storage('local')).settings.addresses[0].base, secure.base);
   });
 
@@ -212,6 +204,7 @@ describe('reaching Nogon', { skip: missing, timeout: 100_000 }, () => {
   });
 
   test('a secure address that leads to an open one is not followed', async () => {
+    await browser.trust(true);
     secure.gate = home.base;
     home.askedWith.length = 0;
     const answer = await browser.send('connect', { addresses: [secure.base], token: 'secret', headers: [] });
@@ -224,6 +217,7 @@ describe('reaching Nogon', { skip: missing, timeout: 100_000 }, () => {
     assert.ok(text.startsWith(says), text);
     await until('the button to say so', () => browser.within(async (what) => (await /** @type {any} */ (globalThis).browser.action.getTitle({})).includes(what), says));
     await browser.shut(tab);
+    await browser.trust(false);
   });
 
   test('withdrawn access to websites is noticed, and can be given back', async () => {
