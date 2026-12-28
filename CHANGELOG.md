@@ -2,10 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.2.0, unreleased
+## 0.2.0 - 2026-12-28
+
+The first version signed by Mozilla. Firefox keeps it when it closes.
 
 ### Added
 
+- New versions install themselves. Firefox looks for them on GitHub once a day.
 - Any number of addresses for the same Nogon, for example one at home and one in a Tailscale network. The settings say which of them work.
 - Saves pages at addresses other than the one in Nogon's `server.base_url`, which Nogon refuses since version 0.23. This needs another permission, `webRequestBlocking`. Firefox doesn't ask about it.
 - If Nogon's own pages can't be opened where you are, "Open Nogon" says why.
@@ -25,7 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## 0.1.0
 
-First version.
+First version, never published.
 
 ### Added
 

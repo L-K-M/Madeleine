@@ -5,12 +5,12 @@
   "description": "Firefox extension that saves the pages you read to a Nogon server.",
   "type": "module",
   "scripts": {
-    "lint": "web-ext lint",
+    "lint": "web-ext lint --self-hosted",
     "types": "tsc --noEmit",
     "test": "node --test 'test/unit/*.test.js'",
     "test:browser": "node --test --test-concurrency=4 'test/browser/*.test.js'",
     "build": "web-ext build",
-    "sign": "web-ext sign --channel=unlisted",
+    "sign": "node scripts/sign.mjs",
     "start": "web-ext run"
   },
   "devDependencies": {

@@ -3,22 +3,7 @@
 module.exports = {
   sourceDir: '.',
   artifactsDir: 'web-ext-artifacts',
-  // Everything that is not part of the add-on. web-ext already ignores dotfiles and node_modules.
-  ignoreFiles: [
-    'scripts',
-    'test',
-    'docs',
-    'media-sources',
-    'src/types.d.ts',
-    'package.json',
-    'package-lock.json',
-    'tsconfig.json',
-    'web-ext-config.cjs',
-    'web-ext-artifacts',
-    'AGENTS.md',
-    'CHANGELOG.md',
-    'CLAUDE.md',
-    'README.md',
-  ],
+  // Only LICENSE, manifest.json, icons/ and src/ are part of the add-on. Whatever else lies around stays out.
+  ignoreFiles: ['**/*', '!LICENSE', '!manifest.json', '!icons', '!icons/**', '!src', '!src/**', 'src/types.d.ts'],
   build: { overwriteDest: true },
 };
