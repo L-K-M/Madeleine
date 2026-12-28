@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Madeleine settings</title>
+  <link rel="icon" href="../../icons/madeleine.svg">
+  <link rel="stylesheet" href="../ui/base.css">
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Madeleine settings</h1>
+
+    <form id="server" novalidate>
+      <h2>Nogon server</h2>
+      <div class="field" id="main">
+        <label for="address">Address</label>
+        <input id="address" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="address-help address-state">
+        <p id="address-help" class="quiet">The address you open Nogon with, for example nogon.example.org or 192.168.1.20:4433.</p>
+        <p id="address-state" class="state" hidden></p>
+      </div>
+      <div class="field">
+        <label for="token">Access token</label>
+        <div class="row">
+          <input id="token" type="password" autocomplete="off" spellcheck="false" aria-describedby="token-help">
+          <button id="reveal" type="button" aria-controls="token" aria-pressed="false">Show</button>
+        </div>
+        <p id="token-help" class="quiet">Leave it empty if your Nogon has none, or if you’re signed in to it in Firefox.</p>
+      </div>
+      <fieldset class="field">
+        <legend>Other addresses</legend>
+        <p class="quiet">More ways to the same Nogon for when you’re away from home, for example its address in Tailscale. Madeleine uses the first one that answers.</p>
+        <ul id="others"></ul>
+        <button id="add-other" type="button">Add address</button>
+      </fieldset>
+      <details id="advanced">
+        <summary>Extra headers</summary>
+        <fieldset class="field" aria-label="Extra headers">
+          <p class="quiet">Sent with every request, for a proxy that asks for them.</p>
+          <ul id="headers"></ul>
+          <button id="add-header" type="button">Add header</button>
+        </fieldset>
+      </details>
+      <div class="row">
+        <button id="connect" class="main">Connect</button>
+        <button id="anyway" type="button" hidden>Use this address anyway</button>
+      </div>
+      <div id="result" role="status"><p id="result-title"></p><p id="result-help"></p></div>
+    </form>
+
+    <section>
+      <h2>What gets saved</h2>
+      <div class="setting">
+        <label for="auto">Save pages automatically</label>
+        <input id="auto" type="checkbox" role="switch">
+      </div>
+      <div class="setting">
+        <label for="delay">Wait until a page has been in view for</label>
+        <select id="delay">
+          <option value="1">1 second</option>
+          <option value="2">2 seconds</option>
+          <option value="5">5 seconds</option>
+          <option value="10">10 seconds</option>
+          <option value="30">30 seconds</option>
+          <option value="60">1 minute</option>
+        </select>
+      </div>
+      <div class="setting">
+        <label for="pdfs">Save PDFs, too</label>
+        <input id="pdfs" type="checkbox" role="switch">
+      </div>
+      <div class="setting">
+        <div>
+          <label for="searches">Remember which search results I open</label>
+          <p id="searches-help" class="quiet">On Google, DuckDuckGo, Kagi, Brave and Ecosia. Nogon puts them first when you search for the same there.</p>
+        </div>
+        <input id="searches" type="checkbox" role="switch" aria-describedby="searches-help">
+      </div>
+      <div class="setting">
+        <div>
+          <label for="default-label">Label for new pages</label>
+          <p id="default-label-help" class="quiet">Pages that Nogon already has keep theirs.</p>
+        </div>
+        <input id="default-label" type="text" autocomplete="off" maxlength="100" aria-describedby="default-label-help">
+      </div>
+      <div class="setting" id="shortcut" hidden>
+        <p>Shortcut for saving a page: <kbd></kbd></p>
+        <button type="button">Change</button>
+      </div>
+    </section>
+
+    <section id="waiting">
+      <h2 tabindex="-1">Waiting pages</h2>
+      <p id="summary"></p>
+      <div class="row" id="all" hidden>
+        <button id="send-all">Send now</button>
+        <button id="discard-all">Discard all</button>
+      </div>
+      <div id="confirm" hidden>
+        <p></p>
+        <div class="row">
+          <button id="discard-yes"></button>
+          <button id="discard-no">Keep them</button>
+        </div>
+      </div>
+      <ul id="pages"></ul>
+      <p id="rest" class="quiet" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

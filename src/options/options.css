@@ -1,0 +1,47 @@
+:root { font-size: 15px; }
+body { margin: 0; }
+main { max-width: 660px; margin-inline: auto; padding: 32px 20px 64px; }
+h1 { font-size: 26px; line-height: 1.25; font-weight: 650; }
+h2 { margin-bottom: 14px; font-size: 18px; font-weight: 650; }
+form, section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+h1 + form { margin-top: 24px; padding-top: 0; border-top: 0; }
+
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.field { margin: 0 0 18px; padding: 0; border: 0; }
+.field > label, legend { display: block; margin-bottom: 4px; padding: 0; font-weight: 600; }
+.field .quiet, .field .state { margin-top: 4px; font-size: 13px; }
+.bad { color: var(--bad); }
+.field input { width: 100%; }
+.field .row input { flex: 1; width: 0; min-width: 0; }
+summary { width: fit-content; margin-bottom: 14px; padding: 2px 0; color: var(--accent); cursor: pointer; }
+
+#others li, #headers li { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+#others input, #headers input { flex: 1 1 140px; width: auto; min-width: 0; }
+#others .state { flex-basis: 100%; margin: -4px 0 4px; }
+#add-other, #add-header { margin-top: 8px; }
+.state { overflow-wrap: anywhere; }
+
+#result { margin-top: 14px; }
+#result:has(p:empty:first-child) { display: none; }
+#result p { overflow-wrap: anywhere; }
+#result-title { font-weight: 600; }
+#result.bad { color: inherit; }
+#result.bad #result-title { color: var(--bad); }
+
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 44px; padding-block: 6px; }
+.setting + .setting { border-top: 1px solid var(--line); }
+.setting label { cursor: pointer; }
+.setting .quiet { font-size: 13px; }
+.setting > input[type=text] { width: 220px; min-width: 0; }
+.setting:has([disabled]) label { color: var(--quiet); }
+kbd { font: inherit; font-weight: 600; }
+
+#all, #confirm { margin: 12px 0; }
+#confirm .row { margin-top: 8px; }
+#pages:not(:empty) { margin-top: 12px; border-top: 1px solid var(--line); }
+#pages li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+#pages .page { flex: 1 1 320px; min-width: 0; }
+#pages p { overflow-wrap: anywhere; }
+#pages .quiet { font-size: 13px; }
+#pages progress { margin: 6px 0 2px; }
+#rest { margin-top: 12px; }

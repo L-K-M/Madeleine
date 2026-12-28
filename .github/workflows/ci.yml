@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: CI only reads the repository.
+permissions:
+  contents: read
+
+# Cancel superseded PR runs, but never an in-progress main run (a permanently
+# "cancelled" main commit hides breakage and breaks CI bisection).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Types, lint, unit tests, package
+    runs-on: ubuntu-24.04
+    # A wedged build must not burn 6 h of runner time.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # LICENSE is the Unlicense. Everything else that names the license has to agree.
+      - name: License statements
+        run: |
+          set -x
+          grep -qF 'This is free and unencumbered software released into the public domain' LICENSE
+          grep -qF '"license": "Unlicense"' package.json
+          grep -qF '[Unlicense](LICENSE)' README.md
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run types
+      - run: npm run lint -- --warnings-as-errors
+      - run: npm test
+      - run: npm run build
+      # The package must hold what runs, the license and nothing else.
+      - name: Contents of the package
+        run: |
+          contents=$(unzip -Z1 web-ext-artifacts/*.zip | grep -v '/$')
+          echo "$contents"
+          grep -qx LICENSE <<<"$contents"
+          test -z "$(grep -vE '^(LICENSE|manifest\.json|icons/.+\.svg|src/.+\.(js|html|css))$' <<<"$contents")"
+
+  browser:
+    name: Tests in Firefox
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The runner image brings Firefox and geckodriver. The tests need no npm packages.
+      # Those with a real Nogon are skipped here.
+      - name: Browser tests
+        run: |
+          firefox --version
+          GECKODRIVER="${GECKOWEBDRIVER:+$GECKOWEBDRIVER/geckodriver}" node --test --test-concurrency=2 'test/browser/*.test.js'
