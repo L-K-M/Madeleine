@@ -45,14 +45,15 @@ Object.assign(globalThis, {
   },
 });
 const { reach } = await import('../../src/background/server.js');
+const { LEGACY_LIMIT } = await import('../../src/background/nogon.js');
 const { loaded, state } = await import('../../src/background/state.js');
 await loaded;
 
-/** Nogon, which takes a while to answer, and may go by one host only. @param {{ after?: number, host?: string, version?: string }} [how] */
-const nogon = ({ after = 0, host, version = '1' } = {}) => async (/** @type {Asked} */ { path, host: wanted, token }) => {
+/** Nogon, which takes a while to answer, and may go by one host only. @param {{ after?: number, host?: string, version?: string, limit?: number }} [how] */
+const nogon = ({ after = 0, host, version = '1', limit } = {}) => async (/** @type {Asked} */ { path, host: wanted, token }) => {
   await sleep(after);
   if (host && wanted !== host) return { status: 403, text: '' };
-  return { json: path === '/api/rules' ? { allow: [], skip: [] } : { version, authMode: 'token', authenticated: token === 'secret', canWrite: true, baseUrl: `http://${host ?? 'home'}` } };
+  return { json: path === '/api/rules' ? { allow: [], skip: [] } : { version, authMode: 'token', authenticated: token === 'secret', canWrite: true, baseUrl: `http://${host ?? 'home'}`, ...(limit && { maxBatchBodyBytes: limit }) } };
 };
 /** @param {...Address} addresses */
 const use = (...addresses) => { state.settings = { ...state.settings, addresses, token: 'secret' }; };
@@ -90,6 +91,15 @@ test('Nogon is asked for by the name of the address first, then by the one it go
   await reach();
   assert.deepEqual(names(), ['home', 'away', 'away with token']);
   assert.deepEqual(state.settings.addresses, [{ base: HOME }, { base: AWAY }]);
+});
+
+test('a Nogon that cannot tell its upload limit has the one from before capability discovery', async () => {
+  use({ base: HOME });
+  network = { [HOME]: nogon() };
+  assert.equal((await reach()).info?.limit, LEGACY_LIMIT);
+  assert.equal(state.server?.limit, LEGACY_LIMIT);
+  network = { [HOME]: nogon({ limit: 2 * 1024 * 1024 }) };
+  assert.equal((await reach()).info?.limit, 2 * 1024 * 1024);
 });
 
 test('who isn’t Nogon is asked once, and gets no token', async () => {
