@@ -32,10 +32,12 @@ const LONG = 3000;
  * @param {Item} [given.item] the page as it was queued when the popup opened, in case it's too far back to be listed
  * @param {boolean} [given.loading] whether the tab is still loading
  * @param {boolean} [given.asked] whether the user has asked for the page and it's not here yet
+ * @param {boolean} [given.gone] whether an explicitly requested tab is no longer open
  * @param {number} [given.now]
  * @returns {View}
  */
-export function describePage({ url, known, status, saved, recent, settings, server, item, loading, asked, now = Date.now() }) {
+export function describePage({ url, known, status, saved, recent, settings, server, item, loading, asked, gone, now = Date.now() }) {
+  if (gone) return { heading: 'This tab is closed', text: 'The tab you asked about is no longer open.', actions: [] };
   if (!settings.addresses.length) return { heading: 'Nogon isn’t set up yet', text: 'Enter the address of your Nogon server to start saving pages.', actions: [{ label: 'Set up Nogon', action: 'settings' }] };
   // Until the website has answered, a new tab shows an empty page of Firefox's own.
   if (!/^https?:/.test(url) && loading) return { heading: 'Not saved yet', text: 'It’s still loading.', actions: [] };

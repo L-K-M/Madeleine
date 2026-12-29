@@ -235,6 +235,12 @@ describe('the page in front', () => {
     assert.match(say({ known: known({ url: 'https://x.org/other', key: 'https://x.org/other', skip: 'rule' }) }).heading, /Not saved yet/, 'what is known about another page doesn’t count');
     assert.match(say({ url: `${url}#part`, known: known({ skip: 'rule' }) }).text ?? '', /rules/, 'a place within the page is still the page');
   });
+  test('an explicitly requested tab that is closed', () => {
+    const view = say({ gone: true });
+    assert.equal(view.heading, 'This tab is closed');
+    assert.equal(view.text, 'The tab you asked about is no longer open.');
+    assert.deepEqual(view.actions, [], 'no save or per-page actions are available');
+  });
   test('on its way', () => {
     const sending = (/** @type {any} */ more) => status({ sending: [{ id: 'i', kind: 'page', url, title: '', manual: false, stage: 'upload', sent: 5e6, total: 1e7, since: now, ...more }] });
     assert.deepEqual(say({ status: sending({}) }).progress, { value: 0.5, label: 'Uploading, 5 of 10 MB' });
