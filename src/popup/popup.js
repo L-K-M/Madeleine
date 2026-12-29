@@ -3,6 +3,7 @@
 import { isOnServer, pageUrl, shortAddress } from '../lib/address.js';
 import { explainServer } from '../lib/errors.js';
 import { ago, count, duration } from '../lib/format.js';
+import { headerView, iconAfter } from '../lib/icon.js';
 import { NEEDS_USER } from '../lib/needs-user.js';
 import { describePage } from '../lib/page-state.js';
 import { siteName } from '../lib/rules.js';
@@ -24,8 +25,8 @@ let url = pageUrl(tab?.url ?? '');
 let title = tab?.title ?? '';
 /** The icon Firefox showed for the page, so the popup can show it, too. */
 let icon = tab?.favIconUrl ?? '';
-/** Icons that failed to load once; they aren't tried again. */
-const broken = new Set();
+/** The icon that failed to decode, if one did. Only that one isn't tried again. */
+let failedIcon = '';
 let loading = tab?.status === 'loading';
 /** The page that has been asked for, until it's there. It may have to load first. */
 let wanted = '';
@@ -49,12 +50,14 @@ function render() {
   write($('#heading'), page.heading);
   write($('#when'), page.when ?? '');
   write($('#title'), page.key ? title || url : '');
-  // Hovering the title shows the address the page is stored under.
-  $('#title').title = page.key ?? '';
+  // The header: the favicon, and the stored address on hover.
+  const head = headerView({ icon, failed: failedIcon, key: page.key });
+  $('#title').title = head.title;
   const picture = $('#icon', HTMLImageElement);
-  const usable = /^(https?|data:image\/)/.test(icon) && !broken.has(icon);
-  if (usable && picture.getAttribute('src') !== icon) picture.src = icon;
-  picture.hidden = !usable;
+  if (head.src) {
+    if (picture.getAttribute('src') !== head.src) picture.src = head.src;
+  } else picture.removeAttribute('src');
+  picture.hidden = head.hidden;
   write($('#text'), page.text ?? '');
   $('#progress').hidden = !page.progress;
   if (page.progress) {
@@ -258,11 +261,16 @@ browser.tabs.onUpdated.addListener((id, changes) => {
   if (id !== tabId) return;
   if (changes.url) url = pageUrl(changes.url);
   title = changes.title ?? title;
-  if (changes.favIconUrl) icon = changes.favIconUrl;
+  icon = iconAfter(changes, icon);
   if (changes.status) loading = changes.status === 'loading';
   render();
 });
-$('#icon', HTMLImageElement).onerror = () => broken.add($('#icon').getAttribute('src') ?? '');
+// A data image that cannot be decoded is dropped, not tried again.
+$('#icon', HTMLImageElement).onerror = () => {
+  failedIcon = $('#icon').getAttribute('src') ?? '';
+  $('#icon').removeAttribute('src');
+  $('#icon').hidden = true;
+};
 /** Asks how it is with the page, and by the way whether Nogon is there. */
 async function look() {
   far = (await send('look', { tabId }))?.item;
