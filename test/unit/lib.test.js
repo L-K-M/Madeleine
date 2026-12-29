@@ -156,7 +156,12 @@ describe('words', () => {
     assert.equal(sizeOf(9e6, 8.4e6), '8.4 of 8.4 MB');
     assert.deepEqual([duration(400), duration(59_400), duration(61_000), duration(3_600_000), duration(49 * 3_600_000)], ['0 s', '59 s', '1 min', '1 h', '2 days']);
     assert.deepEqual([ago(0, 10_000), ago(0, 300_000)], ['just now', '5 min ago']);
-    assert.deepEqual([count(1, 'page'), count(1200, 'page')], ['1 page', '1,200 pages']);
+    // Dates follow the browser's language, and the year only where it differs from now.
+    const sameYear = Date.UTC(2026, 0, 2);
+    assert.equal(ago(sameYear, Date.UTC(2026, 5, 15)), `on ${new Date(sameYear).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`);
+    const lastYear = Date.UTC(2025, 11, 31);
+    assert.equal(ago(lastYear, Date.UTC(2026, 5, 15)), `on ${new Date(lastYear).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`);
+    assert.deepEqual([count(1, 'page'), count(1200, 'page')], ['1 page', `${(1200).toLocaleString()} pages`]);
   });
   test('every kind of trouble has a title and says what helps', () => {
     for (const code of /** @type {Code[]} */ (['no-server', 'offline', 'refused', 'unknown-host', 'timeout', 'broken', 'network', 'certificate', 'https-only', 'scheme', 'wrong-host', 'gateway', 'busy', 'auth', 'proxy', 'invalid', 'read-only', 'not-nogon', 'permission', 'server-error', 'slow', 'stuck'])) {

@@ -23,13 +23,20 @@ export function duration(ms) {
   return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`;
 }
 
-/** @param {number} then @param {number} [now] */
+/**
+ * A date as people read it, in the browser's language. The year is only told where it
+ * would otherwise be a surprise.
+ * @param {number} then @param {number} [now]
+ */
 export function ago(then, now = Date.now()) {
   const ms = now - then;
   if (ms < 45_000) return 'just now';
   if (ms < 24 * 3_600_000) return `${duration(ms)} ago`;
-  return `on ${new Date(then).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  const date = new Date(then);
+  const options = /** @type {Intl.DateTimeFormatOptions} */ ({ day: 'numeric', month: 'short' });
+  if (date.getFullYear() !== new Date(now).getFullYear()) options.year = 'numeric';
+  return `on ${date.toLocaleDateString(undefined, options)}`;
 }
 
 /** @param {number} n @param {string} one @param {string} [many] */
-export const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+export const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
