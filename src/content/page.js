@@ -25,7 +25,14 @@
    */
   const HOSTS = new Set('article aside blockquote body div footer h1 h2 h3 h4 h5 h6 header main nav p section span'.split(' '));
 
-  if (!['text/html', 'application/xhtml+xml', 'text/plain'].includes(document.contentType) || !document.documentElement) return;
+  if (!document.documentElement) return;
+  if (!['text/html', 'application/xhtml+xml', 'text/plain'].includes(document.contentType)) {
+    // Nothing is read from a document of another kind, such as an image on its own. The popup should still be able to say why
+    // nothing is saved.
+    const status = /** @type {PerformanceNavigationTiming | undefined} */ (performance.getEntriesByType('navigation')[0])?.responseStatus || 200;
+    void browser.runtime.sendMessage({ type: 'open', url: location.href, key: pageAddress(location.href, null, false), title: document.title.trim().slice(0, 1000), status, other: document.contentType }).catch(() => undefined);
+    return;
+  }
 
   const named = () => document.querySelector('link[rel~="canonical" i][href]')?.getAttribute('href');
   const namedAtFirst = named();

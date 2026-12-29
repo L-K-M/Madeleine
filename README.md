@@ -86,6 +86,8 @@ A page that's too large for Nogon is sent without pictures, and as plain text if
 
 - Every page with text that you look at for a second or longer in a normal window is saved, unless a rule keeps it out. **That includes pages you're signed in to, such as webmail or your bank.** Exclude what you don't want in Nogon, or turn off "Save pages automatically". You can also set a longer time than a second.
 - Some websites swap one page for the next without loading it anew. There it takes four seconds, because until then the old text may still be on screen. A few pages keep changing their address and never hold still that long. What they show later is saved only when you ask.
+- Pages you read in **Reader Mode** aren't saved from there. A page is saved if it was on screen for long enough in its normal view before you switched. Otherwise the popup offers to open the normal page.
+- Images, videos and other documents that aren't web pages aren't saved either. The popup says so when you open it on one, as it does for a page that was open before Madeleine was installed and needs a reload.
 - Private windows, Firefox's own pages, Nogon's pages and error pages are left out.
 - Pages go to your Nogon server and nowhere else. There are no statistics. Once a day, Firefox asks GitHub whether there's a new version of Madeleine.
 - With an `http://` address, pages and the token travel unencrypted. Use one only at home. For a server elsewhere, Madeleine uses HTTPS unless you type `http://` yourself. Addresses in a Tailscale network count as home, because it encrypts everything itself.

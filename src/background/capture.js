@@ -32,14 +32,15 @@ export function whyNot(url, status = 200) {
 }
 
 /**
- * A page was opened, or a page that loads others by itself moved on.
- * @param {{ url: string, key: string, title: string, status: number }} page
+ * A page was opened, or a page that loads others by itself moved on. One of a kind that nothing is read from, such as an
+ * image on its own, says so here once; nothing more comes from it.
+ * @param {{ url: string, key: string, title: string, status: number, other?: string }} page `other` is the content type of such a document
  * @param {number | undefined} tabId
  */
-export async function opened({ url, key, title, status }, tabId) {
+export async function opened({ url, key, title, status, other }, tabId) {
   const skip = whyNot(key, status);
-  await saveTab(tabId, { url: pageUrl(url), key, title, kind: 'page', skip, status });
-  return { save: !skip, delay: state.settings.delay };
+  await saveTab(tabId, { url: pageUrl(url), key, title, kind: other ? 'other' : 'page', skip: other ? 'kind' : skip, status, ...(other && { type: other }) });
+  return { save: !other && !skip, delay: state.settings.delay };
 }
 
 /**

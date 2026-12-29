@@ -6,7 +6,7 @@ import { codeFor, judge } from '../../src/background/nogon.js';
 import { candidates, fileName, isLocalNetwork, isLoopback, isOnServer, pageUrl, shortAddress, storedUrl } from '../../src/lib/address.js';
 import { explainPage, explainServer } from '../../src/lib/errors.js';
 import { ago, count, duration, size, sizeOf } from '../../src/lib/format.js';
-import { describePage } from '../../src/lib/page-state.js';
+import { describePage, readerOf } from '../../src/lib/page-state.js';
 import { isSkipped, pageRule, siteName, siteRule, toRegExp } from '../../src/lib/rules.js';
 import { dueAt, isUpdate } from '../../src/lib/versions.js';
 
@@ -283,6 +283,53 @@ describe('the page in front', () => {
     const away = say({ saved, status: status({ waiting, link: { state: 'down', code: 'refused' } }) });
     assert.deepEqual([away.heading, away.text], ['Saved', 'What has changed since then follows once Nogon is there again.']);
     assert.notEqual(say({ status: status({ waiting }) }).heading, 'Saved', 'nobody knows whether Nogon has it');
+  });
+  test('a page Madeleine can’t see is called that, once it has had a moment to be heard from', () => {
+    const blind = say({ known: undefined, unheard: true });
+    assert.deepEqual([blind.heading, blind.text, blind.actions], ['Not saved', 'Madeleine can’t read this page. If it was open before Madeleine was installed or updated, reload it.', []]);
+    // It has a moment, and while it loads nothing is said.
+    assert.equal(say({ known: undefined }).heading, 'Not saved yet');
+    assert.equal(say({ known: undefined, unheard: true, loading: true }).text, 'It’s still loading.');
+    // What is known about the tab, even about an earlier page there, is no reason to call it unreadable.
+    assert.equal(say({ known: known({ url: 'https://x.org/earlier', key: 'https://x.org/earlier' }), unheard: true }).heading, 'Not saved yet');
+  });
+  test('a document of another kind is named', () => {
+    const other = (/** @type {string | undefined} */ type) => say({ known: known({ kind: 'other', skip: 'kind', type }) }).text;
+    const end = ' It saves web pages, PDFs and plain text.';
+    assert.equal(other('image/png'), `Madeleine doesn’t save an image.${end}`);
+    assert.equal(other('image/svg+xml'), `Madeleine doesn’t save a drawing.${end}`);
+    assert.equal(other('video/webm'), `Madeleine doesn’t save a video.${end}`);
+    assert.equal(other('audio/ogg; codecs=opus'), `Madeleine doesn’t save a sound recording.${end}`);
+    assert.equal(other('application/json'), `Madeleine doesn’t save a JSON document.${end}`);
+    assert.equal(other('application/rss+xml'), `Madeleine doesn’t save an XML document.${end}`);
+    assert.equal(other('text/css'), `Madeleine doesn’t save a file of another kind.${end}`);
+    assert.equal(other(undefined), `Madeleine doesn’t save a file of another kind.${end}`);
+    const view = say({ known: known({ kind: 'other', skip: 'kind', type: 'image/png' }) });
+    assert.deepEqual([view.heading, actions(view)], ['Not saved', []]);
+  });
+  test('in Reader Mode it is about the article under it', () => {
+    const reader = `about:reader?url=${encodeURIComponent(url)}&colorScheme=light`;
+    assert.equal(readerOf(reader), url);
+    assert.equal(readerOf(`about:reader?url=${encodeURIComponent(`${url}?utm_source=letter#part`)}`), url, 'stored the way the page itself would be');
+    for (const address of ['about:reader', 'about:reader?url=', 'about:reader?url=javascript%3Aalert(1)', 'about:reader?url=file%3A%2F%2F%2Fx', 'about:config', url]) assert.equal(readerOf(address), '', address);
+    // The reader can’t hand anything over, so nothing is saved unless the page was saved before.
+    const view = say({ url: reader, known: undefined });
+    assert.deepEqual([view.heading, view.key, view.text, actions(view)], ['Not saved', url, 'Madeleine can’t save pages in Reader Mode. Open the normal page to have it saved.', ['normal']]);
+    assert.equal(say({ url: reader, known: undefined, loading: true }).text, 'It’s still loading.');
+    // What is saved, waiting or refused for the article is said as anywhere else, only nothing can be saved from here.
+    const before = { [url]: { at: now - 300_000, hash: '', length: 0, level: 0, label: '' } };
+    assert.deepEqual([say({ url: reader, known: undefined, saved: before }).heading, actions(say({ url: reader, known: undefined, saved: before }))], ['Saved', []]);
+    const waiting = { count: 1, updates: 0, stored: 1, items: [item()] };
+    assert.match(say({ url: reader, known: undefined, status: status({ waiting }) }).text ?? '', /Other pages go first\./);
+    const failed = say({ url: reader, known: undefined, status: status({ failed: { count: 1, items: [item({ failed: true, code: 'too-large' })] } }) });
+    assert.deepEqual([failed.heading, actions(failed)], ['Not saved', ['retry', 'discard']]);
+    // Rules known from an earlier visit are no reason to offer "Save it anyway" here.
+    const ruled = { url, title: '', kind: 'page', at: now, code: 'rule', level: 0, manual: false };
+    assert.deepEqual(actions(say({ url: reader, known: undefined, recent: [ruled] })), ['rules']);
+  });
+  test('a local file is not a page of Firefox’s own', () => {
+    assert.equal(say({ url: 'file:///Users/me/page.html', known: undefined }).text, 'Madeleine saves pages from the web, not files from this computer.');
+    assert.equal(say({ url: 'about:preferences', known: undefined }).text, 'Firefox keeps extensions out of its own pages.');
   });
   test('left out for a reason', () => {
     assert.match(say({ known: known({ skip: 'error-page', status: 404 }) }).text ?? '', /\(404\)/);
