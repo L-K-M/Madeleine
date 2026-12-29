@@ -22,6 +22,10 @@ const tab = asked ? await browser.tabs.get(asked) : (await browser.tabs.query({ 
 const tabId = /** @type {number} */ (tab?.id);
 let url = pageUrl(tab?.url ?? '');
 let title = tab?.title ?? '';
+/** The icon Firefox showed for the page, so the popup can show it, too. */
+let icon = tab?.favIconUrl ?? '';
+/** Icons that failed to load once; they aren't tried again. */
+const broken = new Set();
 let loading = tab?.status === 'loading';
 /** The page that has been asked for, until it's there. It may have to load first. */
 let wanted = '';
@@ -45,6 +49,12 @@ function render() {
   write($('#heading'), page.heading);
   write($('#when'), page.when ?? '');
   write($('#title'), page.key ? title || url : '');
+  // Hovering the title shows the address the page is stored under.
+  $('#title').title = page.key ?? '';
+  const picture = $('#icon', HTMLImageElement);
+  const usable = /^(https?|data:image\/)/.test(icon) && !broken.has(icon);
+  if (usable && picture.getAttribute('src') !== icon) picture.src = icon;
+  picture.hidden = !usable;
   write($('#text'), page.text ?? '');
   $('#progress').hidden = !page.progress;
   if (page.progress) {
@@ -248,9 +258,11 @@ browser.tabs.onUpdated.addListener((id, changes) => {
   if (id !== tabId) return;
   if (changes.url) url = pageUrl(changes.url);
   title = changes.title ?? title;
+  if (changes.favIconUrl) icon = changes.favIconUrl;
   if (changes.status) loading = changes.status === 'loading';
   render();
 });
+$('#icon', HTMLImageElement).onerror = () => broken.add($('#icon').getAttribute('src') ?? '');
 /** Asks how it is with the page, and by the way whether Nogon is there. */
 async function look() {
   far = (await send('look', { tabId }))?.item;

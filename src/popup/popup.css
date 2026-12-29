@@ -7,8 +7,12 @@ h2 { font-size: 13px; font-weight: 650; }
 
 #when { font-size: 15px; font-weight: 400; color: var(--quiet); }
 
+#head { display: flex; align-items: start; gap: 7px; margin-top: 2px; }
+#head:has(> #title:empty) { display: none; }
+#icon { flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 3px; }
+
 #title {
-  margin-top: 2px;
+  min-width: 0;
   color: var(--quiet);
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -28,6 +32,7 @@ h2 { font-size: 13px; font-weight: 650; }
 
 #more { margin-top: 10px; }
 summary { width: fit-content; padding: 4px 0; color: var(--accent); cursor: pointer; }
+summary::marker { color: var(--accent); }
 #label { margin: 6px 0 10px; }
 #label label { display: block; margin-bottom: 4px; }
 #label input { flex: 1; min-width: 0; }
