@@ -1479,8 +1479,8 @@ test('after a stop halfway the page is sent again', async () => {
 });
 
 // The promise the whole extension rests on, tried in many ways: whatever the server, the disk and the user do,
-// every page that wasn't discarded arrives in its newest version once things are fine again. SEEDS=5000 tries more of
-// them, SEEDS=1001-2000 a part.
+// every page that wasn't discarded arrives in its newest version once things are fine again, and no opened search
+// result is left over either. SEEDS=5000 tries more of them, SEEDS=1001-2000 a part.
 test('no page is ever lost, whatever happens', async () => {
   mock.method(console, 'error', () => {});
   const [last, first = 1] = (process.env.SEEDS ?? '150').split('-').map(Number).reverse();
@@ -1524,6 +1524,8 @@ test('no page is ever lost, whatever happens', async () => {
     /** Whether something is still there that should have been removed. */
     let stuck = false;
     let lives = 0;
+    /** Addresses of the opened search results, which no page uses. */
+    let searches = 0;
     /** When Firefox was started last. No page is older. */
     let started = 0;
     /** What should be there in the end. @type {Map<string, { content: string, at: number, label?: string, unsure?: boolean, refused?: boolean }>} */
@@ -1567,16 +1569,23 @@ test('no page is ever lost, whatever happens', async () => {
     for (let i = 0; i < 60; i++) {
       const roll = random();
       if (roll < 0.5) {
-        const url = `http://x/${Math.floor(random() * 12)}`;
-        const content = `${String(i).padStart(3, '0')}rd version of ${url}`;
-        // Now and then one takes long to get here.
-        const at = Math.max(started, Date.now() - (random() < 0.1 ? random() * 5000 : 0));
-        const known = latest.get(url);
-        if (!(w.confirmed.get(url) >= at || (known && known.at > at))) latest.set(url, { ...known, content, at, refused: false });
-        // Nogon has it already or is getting it, so this version may have to wait for its time.
-        const next = (w.got.has(url) || w.queue.onItsWay(url, 'page')) && random() < 0.4 ? Date.now() + random() * 120_000 : 0;
-        const adding = w.queue.add(page(url, { at, manual: random() < 0.2, next }), bytes(content));
-        if (random() < 0.7) await settle(adding);
+        // About one in eight of the additions is an opened search result, under an address of its own. It is never
+        // asked for by hand and needs no entry in `latest`.
+        if (random() < 1 / 8) {
+          const adding = w.queue.add(page(`http://s/${++searches}`, { kind: 'search', hash: '', length: 0, manual: false }), bytes('s'));
+          if (random() < 0.7) await settle(adding);
+        } else {
+          const url = `http://x/${Math.floor(random() * 12)}`;
+          const content = `${String(i).padStart(3, '0')}rd version of ${url}`;
+          // Now and then one takes long to get here.
+          const at = Math.max(started, Date.now() - (random() < 0.1 ? random() * 5000 : 0));
+          const known = latest.get(url);
+          if (!(w.confirmed.get(url) >= at || (known && known.at > at))) latest.set(url, { ...known, content, at, refused: false });
+          // Nogon has it already or is getting it, so this version may have to wait for its time.
+          const next = (w.got.has(url) || w.queue.onItsWay(url, 'page')) && random() < 0.4 ? Date.now() + random() * 120_000 : 0;
+          const adding = w.queue.add(page(url, { at, manual: random() < 0.2, next }), bytes(content));
+          if (random() < 0.7) await settle(adding);
+        }
       } else if (roll < 0.58) mood = pick(['fine', 'away', 'errors', 'flaky', 'strict', 'ruled']);
       else if (roll < 0.62) ways = bases.filter(() => !several || random() < 0.5);
       else if (roll < 0.69) {
@@ -1597,15 +1606,20 @@ test('no page is ever lost, whatever happens', async () => {
           await settle(w.queue.relabel(w.queue.find(item.url), known.label));
         }
       } else if (roll < 0.79) void pick([() => w.queue.retry(), () => w.queue.insist(), () => w.queue.nudge()])();
-      else if (roll < 0.81 && w.queue.items.size) void w.queue.promote(pick([...w.queue.items.values()]));
+      else if (roll < 0.81 && w.queue.items.size) {
+        // Search history is never asked for by hand.
+        const waiting = [...w.queue.items.values()].filter((item) => item.kind !== 'search');
+        if (waiting.length) void w.queue.promote(pick(waiting));
+      }
       else if (roll < 0.84) void w.queue.reset(pick(bases));
       else if (roll < 0.88) full = !full;
       else await pass(random() * 40_000, 1000);
       assert.ok(w.busiest <= 2, `seed ${seed}: ${w.busiest} at once`);
       assert.equal(w.twice, false, `seed ${seed}: the same page twice at once`);
       assert.deepEqual(ignored, [], `seed ${seed}: asked for by hand, and still kept out by a rule`);
-      // The popup calls these saved.
+      // The popup calls these saved. It shows no search history, so nothing calls that saved.
       for (const item of w.queue.items.values()) {
+        if (item.kind === 'search') continue;
         if (isUpdate(item, Date.now())) assert.ok(w.got.has(item.url) || w.queue.onItsWay(item.url, 'page'), `seed ${seed}: ${item.url} is called saved, but Nogon does not have it`);
       }
     }
@@ -1631,6 +1645,57 @@ test('no page is ever lost, whatever happens', async () => {
     assert.equal(w.queue.items.size, 0, `seed ${seed}: ${w.queue.items.size} left over`);
     assert.equal(w.disk.size, 0, `seed ${seed}: ${w.disk.size} left on disk`);
     assert.equal(w.mixedUp, 0, `seed ${seed}: an entry on disk doesn't fit its content`);
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
+  }
+});
+
+// A full queue drops search history before any page. The queue reports a dropped page in `dropped`, but a search
+// item dropped by the same trim only shows by comparing the queue before and after, so the rule is checked after
+// every step: when a page was dropped, no search item that could have been dropped instead was left. One on its way
+// right now can't be dropped, and the queue says which are. The server is away while the queue fills, so nothing is
+// on its way and every addition is waited for. SEEDS=1001-2000 tries a part.
+test('pages make room only when no search history is left to drop', async () => {
+  mock.method(console, 'error', () => {});
+  const [last, first = 1] = (process.env.SEEDS ?? '150').split('-').map(Number).reverse();
+  for (let seed = first; seed <= last; seed++) {
+    let state = seed * 2654435761 % 2 ** 32;
+    const random = () => { state = (state * 1664525 + 1013904223) % 2 ** 32; return state / 2 ** 32 };
+    const w = setup({ maxCount: 6, maxStored: 12 });
+    w.alive = w.answer = () => down('refused');
+    /** Waits for something the disk has a part in. @param {Promise<unknown>} work */
+    const settle = async (work) => {
+      let done = false;
+      void work.finally(() => { done = true; });
+      while (!done) await pass(50);
+    };
+    await settle(w.queue.start('http://a/'));
+    // Away for good until the end, so nothing is ever on its way while the queue fills.
+    await settle(w.queue.check());
+    assert.equal(w.queue.link.state, 'down');
+    let searches = 0;
+    for (let i = 0; i < 40; i++) {
+      const droppedBefore = w.queue.dropped;
+      const roll = random();
+      if (roll < 0.6) {
+        // A mix of pages and opened search results, asked for by hand or not.
+        if (random() < 0.35) await settle(w.queue.add(page(`http://s/${++searches}`, { kind: 'search', hash: '', length: 0, manual: false }), bytes('s')));
+        else await settle(w.queue.add(page(`http://x/${Math.floor(random() * 8)}`, { manual: random() < 0.3 }), bytes('x'.repeat(1 + Math.floor(random() * 4)))));
+      } else if (roll < 0.8) void w.queue.retry();
+      else await pass(random() * 20_000, 500);
+      if (w.queue.dropped > droppedBefore) {
+        for (const item of w.queue.items.values()) {
+          if (item.kind === 'search') assert.ok(w.queue.sending.has(item.id), `seed ${seed}: a page was dropped while ${item.url} was left that could have been dropped instead`);
+        }
+      }
+    }
+    // Once things are fine again, whatever is left goes out.
+    w.alive = () => ({ ok: true, status: 200, base: 'http://a/' });
+    w.answer = () => ({ ok: true, status: 201 });
+    void w.queue.retry();
+    for (let i = 0; i < 300 && w.queue.items.size; i++) await pass(5000);
+    assert.equal(w.queue.items.size, 0, `seed ${seed}: ${w.queue.items.size} left over`);
+    assert.equal(w.disk.size, 0, `seed ${seed}: ${w.disk.size} left on disk`);
     mock.timers.reset();
     mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
   }
