@@ -161,7 +161,7 @@ describe('words', () => {
     assert.equal(ago(sameYear, Date.UTC(2026, 5, 15)), `on ${new Date(sameYear).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`);
     const lastYear = Date.UTC(2025, 11, 31);
     assert.equal(ago(lastYear, Date.UTC(2026, 5, 15)), `on ${new Date(lastYear).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`);
-    assert.deepEqual([count(1, 'page'), count(1200, 'page')], ['1 page', `${(1200).toLocaleString()} pages`]);
+    assert.deepEqual([count(1, 'page'), count(1200, 'page')], [`${(1).toLocaleString()} page`, `${(1200).toLocaleString()} pages`]);
   });
   test('every kind of trouble has a title and says what helps', () => {
     for (const code of /** @type {Code[]} */ (['no-server', 'offline', 'refused', 'unknown-host', 'timeout', 'broken', 'network', 'certificate', 'https-only', 'scheme', 'wrong-host', 'gateway', 'busy', 'auth', 'proxy', 'invalid', 'read-only', 'not-nogon', 'permission', 'server-error', 'slow', 'stuck'])) {
