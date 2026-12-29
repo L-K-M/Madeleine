@@ -66,5 +66,11 @@ footer { padding-block: 8px; }
 footer label { display: flex; align-items: center; justify-content: space-between; min-height: 32px; cursor: pointer; }
 footer .row { justify-content: space-between; margin-inline: -9px; }
 
+/* Narrow popups have no room to spare. */
+@media (max-width: 349px) {
+  section { padding-block: 10px; }
+  li { padding-block: 2px; }
+}
+
 /* On phones the popup is a page of its own. */
 @media (min-width: 420px) { body { width: auto; max-width: 480px; margin-inline: auto; } }
