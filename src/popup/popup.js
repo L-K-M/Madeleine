@@ -134,7 +134,11 @@ function list(parent, rows) {
   const text = JSON.stringify(rows);
   if (parent.getAttribute('data-rows') === text) return;
   parent.setAttribute('data-rows', text);
-  parent.replaceChildren(...rows.map(([name, state, address]) => make('li', { title: address }, make('span', { textContent: name }), make('span', { textContent: state }))));
+  parent.replaceChildren(...rows.map(([name, state, address]) => {
+    const open = make('button', { type: 'button', className: 'page-open', title: address, ariaLabel: `${name}, ${state}, open page` }, make('span', { textContent: name }));
+    open.onclick = () => void leave(address);
+    return make('li', null, open, make('span', { textContent: state }));
+  }));
 }
 
 /**

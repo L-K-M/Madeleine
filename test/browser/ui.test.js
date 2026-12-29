@@ -101,9 +101,10 @@ describe('popup and settings', { skip: missing, timeout: 100_000 }, () => {
     assert.match(text, /^Waiting for Nogon/);
     assert.match(text, /Nothing answers at 127\.0\.0\.1/);
     assert.match(text, /Next try in \d+ s|Trying…/);
-    await browser.firefox.narrow(350);
-    const height = await browser.firefox.run(() => document.body.getBoundingClientRect().height);
+    await browser.firefox.narrow(320);
+    const [height, width, scrolled] = await browser.firefox.run(() => [document.body.getBoundingClientRect().height, document.documentElement.clientWidth, document.documentElement.scrollWidth]);
     assert.ok(height <= 600, `the popup would be ${height} px tall, Firefox shows 600`);
+    assert.ok(scrolled <= width, `the popup would be ${scrolled} px wide at a ${width} px viewport`);
     const badge = await browser.within(async () => { const { action } = /** @type {any} */ (globalThis).browser; return [await action.getBadgeText({}), await action.getTitle({})]; });
     assert.deepEqual(badge, ['6', `Madeleine\nNothing answers at 127.0.0.1:${nogon.port}\n6 pages waiting`]);
     // When it's due, it takes a moment until it starts. Here that moment lasts, because nobody wakes up to do it.
