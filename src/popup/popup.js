@@ -22,8 +22,27 @@ const tab = asked ? await browser.tabs.get(asked) : (await browser.tabs.query({ 
 const tabId = /** @type {number} */ (tab?.id);
 let url = pageUrl(tab?.url ?? '');
 let title = tab?.title ?? '';
-let favIconUrl = tab?.favIconUrl ?? '';
+let favIconUrl = safeIcon(tab?.favIconUrl ?? '');
 let loading = tab?.status === 'loading';
+
+/** Largest favicon accepted, in bytes of the data URI. Matches MAX_ICON in slim.js. */
+const MAX_ICON = 100_000;
+
+/**
+ * A favicon safe to show in the popup: a small self-contained raster data URI.
+ * Anything else — a remote URL, an SVG (which can reference external resources
+ * or run script), or an oversized image — is rejected, so that opening the
+ * popup never makes a request to a third party.
+ * @param {string} url
+ * @returns {string} the data URI, or '' when it isn't safe to show
+ */
+function safeIcon(url) {
+  if (!url.startsWith('data:image/')) return '';
+  // SVG can contain external references and script; only raster images are safe.
+  if (/^data:image\/svg/i.test(url)) return '';
+  if (url.length > MAX_ICON) return '';
+  return url;
+}
 /** The page that has been asked for, until it's there. It may have to load first. */
 let wanted = '';
 /** The page's place in the queue, if it's too far back to be in the list. @type {Item | undefined} */
@@ -47,8 +66,13 @@ function render() {
   write($('#when'), page.when ?? '');
   write($('#title'), page.key ? title || url : '');
   const icon = $('#favicon', HTMLImageElement);
-  icon.hidden = !page.key || !favIconUrl;
-  if (!icon.hidden && icon.src !== favIconUrl) icon.src = favIconUrl;
+  const show = page.key && favIconUrl;
+  icon.hidden = !show;
+  if (show && icon.src !== favIconUrl) {
+    icon.src = favIconUrl;
+  } else if (!show && icon.src) {
+    icon.removeAttribute('src');
+  }
   write($('#text'), page.text ?? '');
   $('#progress').hidden = !page.progress;
   if (page.progress) {
@@ -217,6 +241,12 @@ $('#show-all').onclick = () => openSettings('#waiting');
 $('#dropped button').onclick = () => send('noted');
 $('#settings').onclick = () => openSettings();
 $('#open').onclick = () => openNogon();
+$('#favicon', HTMLImageElement).onerror = () => {
+  // A data URI that doesn't decode: hide the broken image and forget it,
+  // so the next render doesn't try to show it again.
+  favIconUrl = '';
+  $('#favicon', HTMLImageElement).hidden = true;
+};
 $('#auto').onchange = () => send('settings', { changes: { auto: $('#auto', HTMLInputElement).checked } });
 $('#label-text').oninput = () => { labelFor = view().key ?? ''; };
 $('#label').onsubmit = (event) => {
@@ -250,9 +280,13 @@ for (const scope of ['page', 'site']) {
 
 browser.tabs.onUpdated.addListener((id, changes) => {
   if (id !== tabId) return;
-  if (changes.url) url = pageUrl(changes.url);
+  if (changes.url) {
+    url = pageUrl(changes.url);
+    // A new page has no icon yet; the old one belongs to the page that left.
+    favIconUrl = '';
+  }
   title = changes.title ?? title;
-  if (changes.favIconUrl !== undefined) favIconUrl = changes.favIconUrl;
+  if (changes.favIconUrl !== undefined) favIconUrl = safeIcon(changes.favIconUrl);
   if (changes.status) loading = changes.status === 'loading';
   render();
 });

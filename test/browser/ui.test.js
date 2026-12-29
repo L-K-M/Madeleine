@@ -270,6 +270,37 @@ describe('popup and settings', { skip: missing, timeout: 100_000 }, () => {
     assert.deepEqual(missed, []);
   });
 
+  test('the favicon is never a remote URL or SVG, and navigation clears it', async () => {
+    const page = await browser.visit(`${site.base}first`);
+    await arrives('first');
+    const view = await popup('first');
+    await says(/\S/);
+
+    // Whatever favicon the test page has, the img must never hold a remote URL
+    // or an SVG data URI. Only small raster data URIs are accepted.
+    const check = await browser.firefox.run(() => {
+      const img = document.getElementById('favicon');
+      return { src: img.src, hidden: img.hidden };
+    });
+    assert.ok(!check.src.startsWith('http'), `img.src must not be remote, got: ${check.src.slice(0, 60)}`);
+    assert.ok(!/^data:image\/svg/i.test(check.src), 'img.src must not be SVG');
+
+    // Navigate the tab: the old icon belongs to the page that left and must be cleared.
+    await browser.firefox.run((url) => { location.href = url; }, `${site.base}second`);
+    await until('the address to change', () => browser.firefox.run(() => location.href).then((href) => href.endsWith('second')).catch(() => false));
+    await sleep(500);
+
+    const after = await browser.firefox.run(() => {
+      const img = document.getElementById('favicon');
+      return { src: img.src, hidden: img.hidden };
+    });
+    assert.equal(after.src, '', 'navigation clears the favicon src');
+    assert.ok(after.hidden, 'navigation hides the favicon');
+
+    await browser.shut(view);
+    await browser.shut(page);
+  });
+
   test('the extension reports no errors of its own', async () => {
     assert.deepEqual((await browser.problems()).filter((/** @type {string} */ error) => !/Made up by a test/.test(error)), []);
   });
