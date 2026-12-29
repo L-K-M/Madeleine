@@ -28,6 +28,13 @@ function loadPicture() {
 }
 /** What the button shows, or will in a moment. @type {{ badge?: string, title?: string, icon?: string }} */
 const shown = {};
+
+/**
+ * Firefox is not waited for in between. A refusal must not escape show(), which main.js
+ * calls without awaiting it.
+ * @param {Promise<unknown>} done
+ */
+const noted = (done) => done.catch((error) => console.error('The toolbar button could not be updated', error));
 /** @type {'done' | 'failed'} */
 let mark = 'done';
 let markedUntil = 0;
@@ -73,21 +80,30 @@ export async function show(status, settings, mac) {
   // Nobody waits for Firefox in between. When it's busy, something newer could be overtaken otherwise.
   if (badge !== shown.badge) {
     shown.badge = badge;
-    void browser.action.setBadgeText({ text: badge });
-    void browser.action.setBadgeBackgroundColor({ color: badge === '!' ? '#c4320a' : '#5b5b66' });
-    void browser.action.setBadgeTextColor({ color: '#ffffff' });
+    noted(browser.action.setBadgeText({ text: badge }));
+    noted(browser.action.setBadgeBackgroundColor({ color: badge === '!' ? '#c4320a' : '#5b5b66' }));
+    noted(browser.action.setBadgeTextColor({ color: '#ffffff' }));
   }
   if (title !== shown.title) {
     shown.title = title;
-    void browser.action.setTitle({ title });
+    noted(browser.action.setTitle({ title }));
   }
   const icon = `${step} ${dim}`;
   if (icon === shown.icon) return;
+  const before = shown.icon;
   shown.icon = icon;
   // Only drawing takes a moment.
   const drawn = step === '' && !dim ? null : await draw(step, dim);
   const look = drawn ? { imageData: { [SIZE]: drawn } } : { path: '/icons/madeleine.svg' };
-  if (icon === shown.icon) await browser.action.setIcon(look);
+  // A newer call has taken over meanwhile: it sees to the icon.
+  if (icon !== shown.icon) return;
+  try {
+    await browser.action.setIcon(look);
+  } catch (error) {
+    // It didn't take. A later call draws it again, so the failure is forgotten here.
+    console.error('Could not set the toolbar icon', error);
+    if (shown.icon === icon) shown.icon = before;
+  }
 }
 
 /**
