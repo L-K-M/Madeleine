@@ -119,6 +119,19 @@ $('#reveal').onclick = () => {
   $('#reveal').textContent = show ? 'Hide' : 'Show';
 };
 
+/** Shows the Clear button only while there is a token to clear. */
+function showClear() {
+  $('#clear-token').hidden = !input('#token').value;
+}
+$('#clear-token').onclick = () => {
+  input('#token').value = '';
+  showClear();
+  changed();
+  input('#token').focus();
+};
+input('#token').addEventListener('input', showClear);
+showClear();
+
 /** @param {string} title @param {string} [help] @param {'bad' | ''} [kind] */
 function result(title, help = '', kind = '') {
   $('#result').className = kind;
