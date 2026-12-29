@@ -120,7 +120,7 @@ function render() {
   // While something needs attention, what went well can wait.
   const before = !code && $('#queue').hidden ? data.recent.filter((o) => o.url !== page.key).slice(0, ROWS) : [];
   $('#recent').hidden = !before.length;
-  list($('#recent ul'), before.map((o) => row(o, o.code ? 'not saved' : ago(o.at, now))));
+  list($('#recent ul'), before.map((o) => row(o, o.code ? 'not saved' : ago(o.at, now))), true);
 
   $('#auto', HTMLInputElement).checked = settings().auto;
   $('footer').hidden = !settings().addresses.length;
@@ -129,12 +129,19 @@ function render() {
 /** @param {{ title: string, url: string }} page @param {string} state */
 const row = (page, state) => [page.title || page.url, state, page.url];
 
-/** @param {Element} parent @param {string[][]} rows */
-function list(parent, rows) {
+/** @param {Element} parent @param {string[][]} rows @param {boolean} [clickable] opens the address in a tab when clicked */
+function list(parent, rows, clickable = false) {
   const text = JSON.stringify(rows);
   if (parent.getAttribute('data-rows') === text) return;
   parent.setAttribute('data-rows', text);
-  parent.replaceChildren(...rows.map(([name, state, address]) => make('li', { title: address }, make('span', { textContent: name }), make('span', { textContent: state }))));
+  parent.replaceChildren(...rows.map(([name, state, address]) => {
+    const item = make('li', { title: address }, make('span', { textContent: name }), make('span', { textContent: state }));
+    if (clickable) {
+      item.classList.add('link');
+      item.onclick = () => leave(address);
+    }
+    return item;
+  }));
 }
 
 /**
