@@ -139,7 +139,7 @@ function list(parent, rows) {
   parent.replaceChildren(...rows.map(([name, state, address]) => {
     /** @type {HTMLElement} */
     let first;
-    if (pageUrl(address)) {
+    if (/^https?:/i.test(address)) {
       const open = make('button', { type: 'button', className: 'page-open', title: address, ariaLabel: `${name}, ${state}, open page` }, make('span', { textContent: name }));
       open.dataset.address = address;
       open.onclick = () => void leave(address);
