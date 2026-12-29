@@ -48,6 +48,9 @@ describe('saving pages', { skip: missing, timeout: 100_000 }, () => {
     assert.match(html, /Card of <span slot="name">Ada Lovelace<\/span>/);
     assert.match(html, /Inside the card/);
     assert.match(html, /Deep inside/);
+    // Whole, as the page is: its title in its head, and only text in its body.
+    assert.match(html, /^<!DOCTYPE html>\n<html lang="en"><head>/);
+    assert.ok(html.indexOf('<title>Parts</title>') < html.indexOf('</head>'), 'the title is in the head');
     await browser.shut(tab);
   });
 
