@@ -18,7 +18,18 @@ const WEB = { origins: ['http://*/*', 'https://*/*'] };
 const REMEDIES = { setup: 'Set up Nogon', address: 'Change address', token: 'Change token', headers: 'Change headers', open: 'Open it in a tab', allow: 'Allow access' };
 
 const asked = Number(new URLSearchParams(location.search).get('tab'));
-const tab = asked ? await browser.tabs.get(asked) : (await browser.tabs.query({ active: true, currentWindow: true }))[0];
+/** The tab was open when the popup opened but may be closed by now. */
+async function findTab() {
+  if (asked) {
+    try {
+      return await browser.tabs.get(asked);
+    } catch {
+      // The tab is gone; fall through to the active one.
+    }
+  }
+  return (await browser.tabs.query({ active: true, currentWindow: true }))[0];
+}
+const tab = await findTab();
 const tabId = /** @type {number} */ (tab?.id);
 let url = pageUrl(tab?.url ?? '');
 let title = tab?.title ?? '';
