@@ -49,6 +49,7 @@ li > :last-child { flex: none; color: var(--quiet); font-variant-numeric: tabula
 
 footer { padding-block: 8px; }
 footer label { display: flex; align-items: center; justify-content: space-between; min-height: 32px; cursor: pointer; }
+#via { font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
 footer .row { justify-content: space-between; margin-inline: -9px; }
 
 /* On phones the popup is a page of its own. */
