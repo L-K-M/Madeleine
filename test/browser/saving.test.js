@@ -48,7 +48,10 @@ describe('saving pages', { skip: missing, timeout: 100_000 }, () => {
     assert.match(html, /Card of <span slot="name">Ada Lovelace<\/span>/);
     assert.match(html, /Inside the card/);
     assert.match(html, /Deep inside/);
-    // Whole, as the page is: its title in its head, the page in its body, and nothing of the head in the body.
+    // Whole, as the page is: one document that starts as the page does, its title in its head, the page in its body, and
+    // nothing of the head in the body.
+    assert.match(html, /^<!DOCTYPE html>\n<html lang="en"><head>/);
+    assert.equal(html.match(/<html\b/g)?.length, 1, 'one html element');
     /** What the stored page has between two tags, provided it has them. @param {string} open @param {string} close */
     const inside = (open, close) => {
       const from = html.indexOf(open);
