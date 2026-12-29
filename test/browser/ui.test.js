@@ -243,7 +243,8 @@ describe('popup and settings', { skip: missing, timeout: 100_000 }, () => {
   test('a page Madeleine can’t see is called that, and why', async () => {
     // An image on its own is a document of another kind.
     const picture = await browser.visit(`${site.base}picture.png`);
-    await until('the image to be shown as an image', () => browser.firefox.run(() => document.contentType === 'image/png'));
+    // The tab is still the one from before while the image is on its way, and a script begun there comes to nothing.
+    await until('the image to be shown as an image', () => browser.firefox.run(() => document.contentType === 'image/png').catch(() => false));
     let view = await popup('picture.png');
     assert.match(await says(/Madeleine doesn’t save an image\. It saves web pages, PDFs and plain text\./), /^Not saved\s/);
     assert.doesNotMatch(await browser.text(), /Save this/);
