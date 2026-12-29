@@ -71,7 +71,7 @@ describe('the settings page in use', { skip: missing, timeout: 100_000 }, () => 
     // What the help points to is there and called that, in the popup, under "Label and rules".
     const page = await browser.visit(`${site.base}rules`);
     const view = await popup(`${site.base}rules`);
-    await says(/^Saved/);
+    await says(/Label and rules/);
     assert.equal(await browser.firefox.run(() => document.querySelector('#more summary')?.textContent), 'Label and rules');
     assert.deepEqual(await browser.firefox.run(() => ['never-page', 'never-site'].map((id) => document.getElementById(id)?.textContent)), ['Never save this page', `Never save ${new URL(site.base).hostname}`]);
     await browser.shut(view);
