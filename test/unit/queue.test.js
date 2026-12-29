@@ -419,6 +419,21 @@ test('what the user asked for goes first, then the latest', async () => {
   assert.deepEqual(w.attempts, ['asked', '3', '2', '1'].map((n) => `http://x/${n}`));
 });
 
+test('opened search results wait behind pages, however new they are', async () => {
+  const w = setup();
+  await w.queue.start('http://a/');
+  w.alive = () => down('refused');
+  w.queue.link = { state: 'down', code: 'refused', since: Date.now(), tries: 1, next: Date.now() + 60_000, base: 'http://a/' };
+  await w.queue.add(page('http://x/page', { at: 1000 }), bytes('p'));
+  await w.queue.add(page('http://x/search', { kind: 'search', at: 2000 }), bytes('s'));
+  w.attempts.length = 0;
+  w.answer = () => ({ ok: true, status: 201 });
+  w.alive = () => ({ ok: true, status: 200, base: 'http://a/' });
+  await w.queue.retry();
+  await pass(1000);
+  assert.deepEqual(w.attempts, ['http://x/page', 'http://x/search']);
+});
+
 test('two pages at a time, and one until the server has proved itself', async () => {
   const w = setup();
   await w.queue.start('http://a/');
@@ -1176,6 +1191,24 @@ test('the oldest automatic pages make room when too many are waiting', async () 
   assert.equal(w.queue.dropped, 2);
   await flush();
   assert.equal(w.disk.size, 3);
+});
+
+test('search history makes room before automatic pages', async () => {
+  const w = setup({ maxCount: 3 });
+  await w.queue.start('http://a/');
+  w.answer = w.alive = () => down('refused');
+  await w.queue.add(page('http://x/asked', { manual: true }), bytes('p'));
+  await w.queue.add(page('http://x/search-1', { kind: 'search' }), bytes('s'));
+  await w.queue.add(page('http://x/1'), bytes('p'));
+  await w.queue.add(page('http://x/2'), bytes('p'));
+  assert.deepEqual([...w.queue.items.values()].map((i) => i.url), ['http://x/asked', 'http://x/1', 'http://x/2']);
+  assert.equal(w.queue.dropped, 0, 'dropping search history is not losing a page');
+  await w.queue.add(page('http://x/search-2', { kind: 'search' }), bytes('s'));
+  assert.equal(w.queue.items.size, 3);
+  assert.equal(w.queue.dropped, 0);
+  await w.queue.add(page('http://x/3'), bytes('p'));
+  assert.deepEqual([...w.queue.items.values()].map((i) => i.url), ['http://x/asked', 'http://x/2', 'http://x/3']);
+  assert.equal(w.queue.dropped, 1);
 });
 
 test('a later version waits for its time, and a newer one takes its place without waiting longer', async () => {
