@@ -270,6 +270,44 @@ describe('popup and settings', { skip: missing, timeout: 100_000 }, () => {
     assert.deepEqual(missed, []);
   });
 
+  test('recent pages are keyboard-accessible links, only for web addresses', async () => {
+    const page = await browser.visit(`${site.base}first`);
+    await arrives('first');
+    const view = await popup('first');
+    await says(/^Saved/);
+    // Put a web page and a non-web address into the recent list.
+    await browser.storage.session.set({ recent: [
+      { url: `${site.base}first`, title: 'First page', kind: 'page', at: Date.now(), level: 0, manual: false },
+      { url: 'about:blank', title: 'Not a web page', kind: 'page', at: Date.now(), level: 0, manual: false },
+    ] });
+    await until('the recent list', () => browser.firefox.run(() => document.querySelectorAll('#recent a').length === 1).catch(() => false));
+    const look = await browser.firefox.run(() => {
+      const link = document.querySelector('#recent a');
+      const items = [...document.querySelectorAll('#recent li')];
+      return {
+        tag: link?.tagName,
+        href: link?.href,
+        count: items.length,
+        spans: items.filter((li) => li.querySelector('span') && !li.querySelector('a')).length,
+      };
+    });
+    assert.equal(look.tag, 'A');
+    assert.ok(look.href.startsWith('http'));
+    assert.equal(look.count, 2);
+    assert.equal(look.spans, 1, 'non-web addresses are not links');
+    // Focus survives a rebuild triggered by a changed timestamp.
+    await browser.firefox.run(() => document.querySelector('#recent a').focus());
+    await browser.storage.session.set({ recent: [
+      { url: `${site.base}first`, title: 'First page', kind: 'page', at: Date.now() - 60_000, level: 0, manual: false },
+      { url: 'about:blank', title: 'Not a web page', kind: 'page', at: Date.now(), level: 0, manual: false },
+    ] });
+    await sleep(1500);
+    const stillFocused = await browser.firefox.run(() => document.activeElement?.tagName === 'A');
+    assert.ok(stillFocused, 'focus stays on the link after a timestamp change rebuilds the list');
+    await browser.shut(view);
+    await browser.shut(page);
+  });
+
   test('the extension reports no errors of its own', async () => {
     assert.deepEqual((await browser.problems()).filter((/** @type {string} */ error) => !/Made up by a test/.test(error)), []);
   });

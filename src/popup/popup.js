@@ -129,19 +129,30 @@ function render() {
 /** @param {{ title: string, url: string }} page @param {string} state */
 const row = (page, state) => [page.title || page.url, state, page.url];
 
-/** @param {Element} parent @param {string[][]} rows @param {boolean} [clickable] opens the address in a tab when clicked */
+/** @param {Element} parent @param {string[][]} rows @param {boolean} [clickable] renders web addresses as links */
 function list(parent, rows, clickable = false) {
   const text = JSON.stringify(rows);
   if (parent.getAttribute('data-rows') === text) return;
+  // Remember which link had focus, by its address, so focus survives a rebuild
+  // triggered by a changed timestamp.
+  const focused = clickable && document.activeElement instanceof HTMLAnchorElement
+    ? document.activeElement.href
+    : null;
   parent.setAttribute('data-rows', text);
   parent.replaceChildren(...rows.map(([name, state, address]) => {
-    const item = make('li', { title: address }, make('span', { textContent: name }), make('span', { textContent: state }));
-    if (clickable) {
-      item.classList.add('link');
-      item.onclick = () => leave(address);
-    }
+    const web = clickable && /^https?:/.test(address);
+    const label = web
+      ? make('a', { textContent: name, href: address })
+      : make('span', { textContent: name });
+    if (web) label.onclick = (event) => { event.preventDefault(); leave(address); };
+    const item = make('li', { title: address }, label, make('span', { textContent: state }));
+    if (web) item.classList.add('link');
     return item;
   }));
+  if (focused) {
+    const link = [...parent.querySelectorAll('a')].find((a) => a.href === focused);
+    link?.focus();
+  }
 }
 
 /**
