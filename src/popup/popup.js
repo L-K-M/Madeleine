@@ -30,10 +30,35 @@ let far;
 let drawn = '';
 /** The keyboard shortcut for saving a page, as shown to people. Empty if none is set. */
 let shortcut = '';
+/** What the shortcut hints currently show, to avoid touching the DOM when nothing changed. @type {string | null} */
+let hinted = null;
 void browser.commands?.getAll().then((commands) => {
   const raw = commands.find(({ name }) => name === 'save-page')?.shortcut;
   if (raw) shortcut = mac ? raw.replace('MacCtrl', 'Control').replace('Alt', 'Option').replaceAll('+', '-') : raw;
+  updateShortcutHints();
 });
+
+/**
+ * Adds or removes the shortcut hints beside the save buttons. Done separately from
+ * rebuilding the buttons, so that the buttons keep their focus and their exact text
+ * when the shortcut arrives late. The hint is a sibling of the button, not a child,
+ * so the button's accessible name stays the action's label alone.
+ */
+function updateShortcutHints() {
+  if (hinted === shortcut) return;
+  hinted = shortcut;
+  for (const el of $('#actions').querySelectorAll('.shortcut-hint')) el.remove();
+  for (const btn of $('#actions').querySelectorAll('button')) {
+    btn.removeAttribute('aria-keyshortcuts');
+    btn.removeAttribute('title');
+  }
+  if (!shortcut) return;
+  for (const btn of /** @type {NodeListOf<HTMLButtonElement>} */ ($('#actions').querySelectorAll('button[data-action="save"]'))) {
+    btn.setAttribute('aria-keyshortcuts', shortcut);
+    btn.title = `${btn.textContent} (${shortcut})`;
+    btn.after(make('kbd', { className: 'shortcut-hint', textContent: shortcut }));
+  }
+}
 /** The page whose label is in the field, or being typed there. */
 let labelFor = '';
 
@@ -59,21 +84,19 @@ function render() {
     else bar.value = page.progress.value;
     write($('#amount'), page.progress.label);
   }
-  const buttons = JSON.stringify([page.actions, page.item?.id, shortcut]);
+  const buttons = JSON.stringify([page.actions, page.item?.id]);
   if (buttons !== drawn) {
     drawn = buttons;
     $('#actions').replaceChildren(...page.actions.map(({ label, action }, i) => {
       // Something that's saved needs no emphasis on doing it again.
-      const button = make('button', { className: i || page.heading === 'Saved' ? '' : 'main' });
-      button.append(label);
-      if (action === 'save' && shortcut) {
-        button.title = `${label} (${shortcut})`;
-        button.append(make('kbd', { textContent: shortcut }));
-      }
+      const button = make('button', { textContent: label, className: i || page.heading === 'Saved' ? '' : 'main' });
+      button.dataset.action = action;
       button.onclick = () => busy(button, () => act(action));
       return button;
     }));
+    hinted = null;
   }
+  updateShortcutHints();
 
   // Label and rules
   const saved = data.saved[page.key ?? ''];

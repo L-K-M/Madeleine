@@ -169,6 +169,41 @@ describe('popup and settings', { skip: missing, timeout: 100_000 }, () => {
     await browser.send('settings', { changes: { auto: true } });
   });
 
+  test('the save button keeps its exact name, with the shortcut as a separate hint', async () => {
+    await browser.send('settings', { changes: { auto: false } });
+    const page = await browser.visit(`${site.base}hint`);
+    await until('the page', () => browser.firefox.run(() => document.readyState === 'complete').catch(() => false));
+    const view = await popup('hint');
+    await says(/Pages are saved only when you ask/);
+    // The button's text is exactly the action's label, so that press() finds it by name.
+    const look = await browser.firefox.run(() => {
+      const button = [...document.querySelectorAll('#actions button')].find((b) => b.dataset.action === 'save');
+      const hint = button?.nextElementSibling;
+      return {
+        text: button?.textContent,
+        name: button?.getAttribute('aria-keyshortcuts'),
+        hint: hint?.classList.contains('shortcut-hint') ? hint.textContent : null,
+        hintInside: button?.querySelector('kbd') !== null,
+      };
+    });
+    assert.equal(look.text, 'Save this page');
+    assert.equal(look.hintInside, false, 'the shortcut must not be nested inside the button');
+    // The shortcut is shown as a separate hint, if one is assigned. In the test
+    // profile the command may have no key, and then there is no hint.
+    if (look.name) {
+      assert.equal(look.hint, look.name);
+      assert.ok(look.hint.length > 0);
+    } else {
+      assert.equal(look.hint, null);
+    }
+    // press() still finds the button by its exact name.
+    await press('Save this page');
+    await says(/^Saved just now/);
+    await browser.shut(view);
+    await browser.shut(page);
+    await browser.send('settings', { changes: { auto: true } });
+  });
+
   test('the shortcut is about the page it was pressed on', async (t) => {
     await browser.send('settings', { changes: { auto: false } });
     t.after(() => browser.send('settings', { changes: { auto: true } }));
