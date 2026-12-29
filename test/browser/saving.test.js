@@ -48,9 +48,18 @@ describe('saving pages', { skip: missing, timeout: 100_000 }, () => {
     assert.match(html, /Card of <span slot="name">Ada Lovelace<\/span>/);
     assert.match(html, /Inside the card/);
     assert.match(html, /Deep inside/);
-    // Whole, as the page is: its title in its head, and only text in its body.
-    assert.match(html, /^<!DOCTYPE html>\n<html lang="en"><head>/);
-    assert.ok(html.indexOf('<title>Parts</title>') < html.indexOf('</head>'), 'the title is in the head');
+    // Whole, as the page is: its title in its head, the page in its body, and nothing of the head in the body.
+    /** What the stored page has between two tags, provided it has them. @param {string} open @param {string} close */
+    const inside = (open, close) => {
+      const from = html.indexOf(open);
+      const to = html.indexOf(close, from + open.length);
+      assert.ok(from >= 0 && to >= 0, `the stored page has ${open}…${close}. It starts: ${html.slice(0, 200)}`);
+      return html.slice(from + open.length, to);
+    };
+    assert.match(inside('<head>', '</head>'), /<title>Parts<\/title>/, 'the title is in the head');
+    const body = inside('<body>', '</body>');
+    assert.match(body, /Card of <span slot="name">Ada Lovelace<\/span>/, 'and the page is in the body');
+    assert.doesNotMatch(body, /<(title|meta|script|style)\b/, 'with nothing of the head in it');
     await browser.shut(tab);
   });
 
