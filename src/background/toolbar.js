@@ -26,8 +26,14 @@ function loadPicture() {
     image.src = '/icons/madeleine.svg';
   });
 }
-/** What the button shows, or will in a moment. @type {{ badge?: string, title?: string, icon?: string }} */
+/** What the button shows, or will in a moment. @type {{ badge?: string, title?: string }} */
 const shown = {};
+/** The icon Firefox last accepted. An identical later call doesn't draw again. */
+let applied = '';
+/** The icon a call is drawing right now, so an identical one doesn't start a second draw. */
+let pending = '';
+/** Goes up with every icon attempt, so a late completion can't invalidate a newer one. */
+let generation = 0;
 
 /**
  * Firefox is not waited for in between. A refusal must not escape show(), which main.js
@@ -89,20 +95,27 @@ export async function show(status, settings, mac) {
     noted(browser.action.setTitle({ title }));
   }
   const icon = `${step} ${dim}`;
-  if (icon === shown.icon) return;
-  const before = shown.icon;
-  shown.icon = icon;
+  // Applied already, or being drawn right now.
+  if (icon === applied || icon === pending) return;
+  const mine = ++generation;
+  pending = icon;
   // Only drawing takes a moment.
   const drawn = step === '' && !dim ? null : await draw(step, dim);
   const look = drawn ? { imageData: { [SIZE]: drawn } } : { path: '/icons/madeleine.svg' };
-  // A newer call has taken over meanwhile: it sees to the icon.
-  if (icon !== shown.icon) return;
+  // A newer request has taken over meanwhile: it sees to the icon.
+  if (mine !== generation) return;
   try {
     await browser.action.setIcon(look);
+    if (mine === generation) {
+      applied = icon;
+      pending = '';
+    }
   } catch (error) {
-    // It didn't take. A later call draws it again, so the failure is forgotten here.
+    // It didn't take. Only this request is invalidated, never a newer one: the same icon
+    // may be drawn again by the next call. The failure must not escape show(), which
+    // main.js calls without awaiting it.
     console.error('Could not set the toolbar icon', error);
-    if (shown.icon === icon) shown.icon = before;
+    if (mine === generation) pending = '';
   }
 }
 
