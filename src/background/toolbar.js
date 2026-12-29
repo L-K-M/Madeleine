@@ -87,12 +87,16 @@ async function draw(step, dim) {
     image.onerror = reject;
     image.src = '/icons/madeleine.svg';
   });
+  // Await the image before touching the shared canvas, so that overlapping calls
+  // cannot interleave their drawing and corrupt each other's snapshot.
+  const image = await picture;
   surface ??= Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });
   const c = /** @type {CanvasRenderingContext2D} */ (surface.getContext('2d'));
+  // Everything below is synchronous: no await between clearing and reading the pixels.
   // The shell doesn't cover the whole canvas, so old marks would show through.
   c.clearRect(0, 0, SIZE, SIZE);
   c.globalAlpha = dim && step === '' ? 0.45 : 1;
-  c.drawImage(await picture, 0, 0, SIZE, SIZE);
+  c.drawImage(image, 0, 0, SIZE, SIZE);
   c.globalAlpha = 1;
   if (typeof step === 'string' && step) {
     c.fillStyle = step === 'done' ? '#17803d' : '#c4320a';
