@@ -54,6 +54,22 @@ describe('the settings page in use', { skip: missing, timeout: 100_000 }, () => 
     await browser.shut(tab);
   });
 
+  test('the settings say what is saved, and remind of Nogon’s own extension only when a connection was made here', async () => {
+    const tab = await settings();
+    // Nothing was connected in this page, so the reminder isn’t repeated.
+    assert.doesNotMatch(await says(/Connected to Nogon/), /official Nogon extension/);
+    assert.match(await browser.firefox.run(() => document.getElementById('auto-help')?.textContent), /signed in.*Never save this site/);
+    assert.equal(await browser.firefox.run(() => document.getElementById('auto')?.getAttribute('aria-describedby')), 'auto-help', 'the switch says what it does to whoever asks');
+    await press('Connect');
+    await says(/Connected to Nogon[^]*If the official Nogon extension is installed, turn it off/);
+    // An empty address is asked for in so many words.
+    await browser.fill({ address: '', others: [] });
+    await press('Connect');
+    await says(/Enter the address you open Nogon with\./);
+    assert.equal(await browser.firefox.run(() => document.activeElement?.id), 'address');
+    await browser.shut(tab);
+  });
+
   test('what is typed while Nogon is looked for stays', async () => {
     const tab = await settings();
     await says(/Connected to Nogon/);
