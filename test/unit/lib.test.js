@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import vm from 'node:vm';
 import { codeFor, judge } from '../../src/background/nogon.js';
-import { candidates, fileName, isLocalNetwork, isLoopback, isOnServer, pageUrl, shortAddress, storedUrl } from '../../src/lib/address.js';
+import { candidates, fileName, isLocalNetwork, isLoopback, isOnServer, namesPdf, pageUrl, shortAddress, storedUrl } from '../../src/lib/address.js';
 import { explainPage, explainServer } from '../../src/lib/errors.js';
 import { ago, count, duration, size, sizeOf } from '../../src/lib/format.js';
 import { describePage, readerOf } from '../../src/lib/page-state.js';
@@ -59,6 +59,10 @@ describe('server addresses', () => {
     assert.ok(isLoopback('127.0.0.1') && isLoopback('[::1]') && !isLoopback('128.0.0.1'));
     assert.equal(shortAddress('https://x.org/nogon/'), 'x.org/nogon');
     assert.equal(shortAddress('http://10.0.0.2:4433/'), '10.0.0.2:4433');
+  });
+  test('an address calls a page a PDF by the end of its path, whatever its case and whatever else is asked for there', () => {
+    for (const address of ['https://x.org/a.pdf', 'https://x.org/A.PDF', 'https://x.org/dir/a.pdf?file=1&next=.pdf#page=2']) assert.equal(namesPdf(address), true, address);
+    for (const address of ['https://x.org/pdf', 'https://x.org/a.pdf/page', 'https://x.org/a.pdf/', 'https://x.org/paper?file=a.pdf', 'https://x.org/apdf', 'https://x.org/a.pdf.txt']) assert.equal(namesPdf(address), false, address);
   });
   test('a page’s address goes without password and place', () => {
     assert.equal(pageUrl('https://me:pw@x.org/a?b=1#c'), 'https://x.org/a?b=1');
@@ -292,6 +296,24 @@ describe('the page in front', () => {
     assert.equal(say({ known: undefined, unheard: true, loading: true }).text, 'It’s still loading.');
     // What is known about the tab, even about an earlier page there, is no reason to call it unreadable.
     assert.equal(say({ known: known({ url: 'https://x.org/earlier', key: 'https://x.org/earlier' }), unheard: true }).heading, 'Not saved yet');
+  });
+  test('a file that ends in .pdf can be asked for without a script in its page', () => {
+    const reload = ' If it was open before Madeleine was installed or updated, reload it';
+    // It is read once more when somebody asks for it. Nobody has seen that it is a PDF, so it isn’t called one.
+    for (const file of ['https://x.org/Report.PDF?file=1&x=2', 'https://x.org/dir/letter.pdf']) {
+      const view = say({ url: file, known: undefined, unheard: true });
+      assert.equal(view.text, `Madeleine can’t read this page by itself.${reload}, or save it now.`, file);
+      assert.deepEqual([view.heading, view.key, actions(view), view.actions[0].label], ['Not saved', file, ['save'], 'Save this page'], file);
+    }
+    for (const other of ['https://x.org/paper', 'https://x.org/pdf', 'https://x.org/a.pdf/page', 'https://x.org/paper?file=a.pdf']) {
+      const view = say({ url: other, known: undefined, unheard: true });
+      assert.deepEqual([view.heading, view.text, actions(view)], ['Not saved', `Madeleine can’t read this page.${reload}.`, []], other);
+    }
+    // While a page is being asked for, the answer is still out, and the button stays.
+    for (const address of ['https://x.org/a', 'https://x.org/a.PDF?file=1']) {
+      const view = say({ url: address, known: undefined, unheard: true, asked: true });
+      assert.deepEqual([view.heading, view.text, actions(view)], ['Not saved yet', '', ['save']], address);
+    }
   });
   test('a document of another kind is named', () => {
     const other = (/** @type {string | undefined} */ type) => say({ known: known({ kind: 'other', skip: 'kind', type }) }).text;

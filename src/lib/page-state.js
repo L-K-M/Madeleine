@@ -1,6 +1,6 @@
 // How the page in front is doing, in words. Everything the popup says about it is decided here.
 
-import { pageUrl, storedUrl } from './address.js';
+import { namesPdf, pageUrl, storedUrl } from './address.js';
 import { explainPage } from './errors.js';
 import { ago, duration, sizeOf } from './format.js';
 import { isUpdate } from './versions.js';
@@ -107,8 +107,12 @@ export function describePage(given) {
     case '': return { heading: 'Not saved yet', text: `This ${what} will be saved in a moment.`, key, actions: [{ label: 'Save it now', action: 'save' }] };
     default:
       // Nothing came from the page although it is all there. It has no script of ours, because it was open before Madeleine
-      // was installed or updated, so nothing will happen by itself.
-      if (!known && unheard && !loading) return { heading: 'Not saved', text: 'Madeleine can’t read this page. If it was open before Madeleine was installed or updated, reload it.', key, actions: [] };
+      // was installed or updated, so nothing will happen by itself. A file whose address ends in .pdf needs none, for it is
+      // read once more when somebody asks for it, so that can be tried all the same. While a page is being asked for, it is
+      // not called unreadable: the answer to that is still out.
+      if (!known && unheard && !loading && !asked) return namesPdf(url)
+        ? { heading: 'Not saved', text: 'Madeleine can’t read this page by itself. If it was open before Madeleine was installed or updated, reload it, or save it now.', key, actions: [save] }
+        : { heading: 'Not saved', text: 'Madeleine can’t read this page. If it was open before Madeleine was installed or updated, reload it.', key, actions: [] };
       return { heading: 'Not saved yet', text: !loading ? '' : asked ? 'It’s still loading and will be saved after that.' : 'It’s still loading.', key, actions: [save] };
   }
 }

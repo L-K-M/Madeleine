@@ -4,7 +4,7 @@ import { isOnServer, pageUrl, shortAddress } from '../lib/address.js';
 import { explainServer } from '../lib/errors.js';
 import { ago, count, duration } from '../lib/format.js';
 import { NEEDS_USER } from '../lib/needs-user.js';
-import { describePage } from '../lib/page-state.js';
+import { describePage, readerOf } from '../lib/page-state.js';
 import { siteName } from '../lib/rules.js';
 import { isUpdate } from '../lib/versions.js';
 import { $, busy, follow, mac, make, send, write } from '../ui/dom.js';
@@ -76,7 +76,8 @@ function render() {
   $('#label').hidden = !mine;
   const ruled = data.tabs[tabId]?.skip === 'rule';
   $('#never-page').hidden = $('#never-site').hidden = ruled;
-  write($('#never-site'), `Never save ${siteName(url)}`);
+  // In Reader Mode the rule is for the article under it, so that is the website it is about.
+  write($('#never-site'), `Never save ${siteName(readerOf(url) || url)}`);
   if ((page.item || saved) && labelFor !== page.key) {
     labelFor = page.key ?? '';
     // A later version that's still waiting may have none of its own. Then it keeps the one that Nogon has.
