@@ -7,8 +7,10 @@ h2 { font-size: 13px; font-weight: 650; }
 
 #when { font-size: 15px; font-weight: 400; color: var(--quiet); }
 
+#title-row { display: flex; align-items: flex-start; gap: 6px; margin-top: 2px; }
+#favicon { flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 2px; }
 #title {
-  margin-top: 2px;
+  margin-top: 0;
   color: var(--quiet);
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -18,6 +20,7 @@ h2 { font-size: 13px; font-weight: 650; }
 }
 #text { margin-top: 8px; overflow-wrap: anywhere; }
 #text:empty, #title:empty { display: none; }
+#title-row:has(#title:empty):has(#favicon[hidden]) { display: none; }
 #progress { margin-top: 12px; }
 #amount { margin-top: 5px; font-variant-numeric: tabular-nums; }
 

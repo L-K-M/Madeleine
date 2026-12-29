@@ -22,6 +22,7 @@ const tab = asked ? await browser.tabs.get(asked) : (await browser.tabs.query({ 
 const tabId = /** @type {number} */ (tab?.id);
 let url = pageUrl(tab?.url ?? '');
 let title = tab?.title ?? '';
+let favIconUrl = tab?.favIconUrl ?? '';
 let loading = tab?.status === 'loading';
 /** The page that has been asked for, until it's there. It may have to load first. */
 let wanted = '';
@@ -45,6 +46,9 @@ function render() {
   write($('#heading'), page.heading);
   write($('#when'), page.when ?? '');
   write($('#title'), page.key ? title || url : '');
+  const icon = $('#favicon', HTMLImageElement);
+  icon.hidden = !page.key || !favIconUrl;
+  if (!icon.hidden && icon.src !== favIconUrl) icon.src = favIconUrl;
   write($('#text'), page.text ?? '');
   $('#progress').hidden = !page.progress;
   if (page.progress) {
@@ -248,6 +252,7 @@ browser.tabs.onUpdated.addListener((id, changes) => {
   if (id !== tabId) return;
   if (changes.url) url = pageUrl(changes.url);
   title = changes.title ?? title;
+  if (changes.favIconUrl !== undefined) favIconUrl = changes.favIconUrl;
   if (changes.status) loading = changes.status === 'loading';
   render();
 });
