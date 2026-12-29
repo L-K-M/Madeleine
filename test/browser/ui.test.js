@@ -107,6 +107,25 @@ describe('popup and settings', { skip: missing, timeout: 100_000 }, () => {
     assert.ok(scrolled <= width, `the popup would be ${scrolled} px wide at a ${width} px viewport`);
     const badge = await browser.within(async () => { const { action } = /** @type {any} */ (globalThis).browser; return [await action.getBadgeText({}), await action.getTitle({})]; });
     assert.deepEqual(badge, ['6', `Madeleine\nNothing answers at 127.0.0.1:${nogon.port}\n6 pages waiting`]);
+    await browser.firefox.run(() => {
+      const button = [...document.querySelectorAll('button.page-open')].find(({ textContent }) => textContent === 'Page w5');
+      if (!(button instanceof HTMLButtonElement)) throw new Error('Page w5 is not a button');
+      button.focus();
+    });
+    await browser.within(async () => {
+      const { storage } = /** @type {any} */ (globalThis).browser;
+      const { status } = await storage.session.get('status');
+      const items = status.waiting.items.map((/** @type {any} */ item) => item.url.endsWith('/w5') ? { ...item, title: 'Page w5 renamed' } : item);
+      const model = items.find((/** @type {any} */ item) => item.url.endsWith('/w4'));
+      items.unshift({ ...model, id: 'not-web', url: 'file:///not-web', title: 'Not web', at: Date.now() });
+      await storage.session.set({ status: { ...status, waiting: { ...status.waiting, count: status.waiting.count + 1, items } } });
+    });
+    await says(/Page w5 renamed/);
+    assert.equal(await browser.firefox.run(() => document.activeElement?.textContent), 'Page w5 renamed');
+    assert.deepEqual(await browser.firefox.run(() => {
+      const row = [...document.querySelectorAll('#queue li')].find(({ textContent }) => textContent.includes('Not web'));
+      return [row?.firstElementChild?.tagName, !!row?.querySelector('button')];
+    }), ['SPAN', false]);
     // When it's due, it takes a moment until it starts. Here that moment lasts, because nobody wakes up to do it.
     await browser.doze();
     await browser.within(async () => {
