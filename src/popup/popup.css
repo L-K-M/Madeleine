@@ -69,7 +69,7 @@ footer .row { justify-content: space-between; margin-inline: -9px; }
 /* Narrow popups have no room to spare. */
 @media (max-width: 349px) {
   section { padding-block: 10px; }
-  li { padding-block: 2px; }
+  li { padding-block: 1px; }
 }
 
 /* On phones the popup is a page of its own. */
