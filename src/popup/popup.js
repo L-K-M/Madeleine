@@ -28,6 +28,12 @@ let wanted = '';
 /** The page's place in the queue, if it's too far back to be in the list. @type {Item | undefined} */
 let far;
 let drawn = '';
+/** The keyboard shortcut for saving a page, as shown to people. Empty if none is set. */
+let shortcut = '';
+void browser.commands?.getAll().then((commands) => {
+  const raw = commands.find(({ name }) => name === 'save-page')?.shortcut;
+  if (raw) shortcut = mac ? raw.replace('MacCtrl', 'Control').replace('Alt', 'Option').replaceAll('+', '-') : raw;
+});
 /** The page whose label is in the field, or being typed there. */
 let labelFor = '';
 
@@ -53,12 +59,17 @@ function render() {
     else bar.value = page.progress.value;
     write($('#amount'), page.progress.label);
   }
-  const buttons = JSON.stringify([page.actions, page.item?.id]);
+  const buttons = JSON.stringify([page.actions, page.item?.id, shortcut]);
   if (buttons !== drawn) {
     drawn = buttons;
     $('#actions').replaceChildren(...page.actions.map(({ label, action }, i) => {
       // Something that's saved needs no emphasis on doing it again.
-      const button = make('button', { textContent: label, className: i || page.heading === 'Saved' ? '' : 'main' });
+      const button = make('button', { className: i || page.heading === 'Saved' ? '' : 'main' });
+      button.append(label);
+      if (action === 'save' && shortcut) {
+        button.title = `${label} (${shortcut})`;
+        button.append(make('kbd', { textContent: shortcut }));
+      }
       button.onclick = () => busy(button, () => act(action));
       return button;
     }));
