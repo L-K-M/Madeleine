@@ -123,7 +123,11 @@ function render() {
   list($('#recent ul'), before.map((o) => row(o, o.code ? 'not saved' : ago(o.at, now))));
 
   $('#auto', HTMLInputElement).checked = settings().auto;
-  $('footer').hidden = !settings().addresses.length;
+  const { addresses } = settings();
+  const several = addresses.length > 1 && link.state === 'ok' && link.base;
+  $('#via').hidden = !several;
+  if (several) write($('#via'), `via ${shortAddress(link.base)}`);
+  $('footer').hidden = !addresses.length;
 }
 
 /** @param {{ title: string, url: string }} page @param {string} state */
