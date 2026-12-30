@@ -23,6 +23,13 @@ h2 { font-size: 13px; font-weight: 650; }
 
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #actions:not(:empty) { margin-top: 12px; }
+#actions .shortcut-hint {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: .65;
+  align-self: center;
+}
 #note { margin-top: 10px; }
 .bad { color: var(--bad); }
 
