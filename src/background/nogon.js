@@ -16,6 +16,8 @@ let count = 0;
 
 /** Nogon's own default, used until the server has told its limit. */
 export const DEFAULT_LIMIT = 40 * 1024 * 1024;
+/** What a Nogon took before it could tell its limit. */
+export const LEGACY_LIMIT = 5 * 1024 * 1024;
 
 /**
  * @typedef {object} Request
@@ -244,7 +246,7 @@ export async function probe(base, access, signal) {
     version: String(config.version ?? ''),
     authMode: String(config.authMode),
     baseUrl: String(config.baseUrl ?? ''),
-    limit: Number(config.maxBatchBodyBytes) || DEFAULT_LIMIT,
+    limit: Number(config.maxBatchBodyBytes) || LEGACY_LIMIT,
     history: config.historyEnabled !== false,
   };
   if (config.authenticated === false) return { ...answer, ok: false, code: 'auth', base: found, info };
