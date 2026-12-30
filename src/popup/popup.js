@@ -44,7 +44,9 @@ function render() {
   const page = view();
   write($('#heading'), page.heading);
   write($('#when'), page.when ?? '');
-  write($('#title'), page.key ? title || url : '');
+  const titleText = page.key ? title || url : '';
+  write($('#title'), titleText);
+  $('#title').title = titleText;
   write($('#text'), page.text ?? '');
   $('#progress').hidden = !page.progress;
   if (page.progress) {
