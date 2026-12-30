@@ -30,6 +30,9 @@ let far;
 let drawn = '';
 /** The page whose label is in the field, or being typed there. */
 let labelFor = '';
+/** The key of the page shown in the last render. The page can't change between renders
+ *  without a storage update, which triggers a re-render, so this is always current. */
+let currentKey = '';
 
 const data = await follow(render);
 const settings = () => /** @type {Settings} */ ({ addresses: [], auto: true, label: '', ...data.settings });
@@ -42,6 +45,7 @@ function render() {
   const now = Date.now();
   const { link, sending, waiting, failed, dropped, unsaved, allowed } = data.status;
   const page = view();
+  currentKey = page.key ?? '';
   write($('#heading'), page.heading);
   write($('#when'), page.when ?? '');
   write($('#title'), page.key ? title || url : '');
@@ -214,7 +218,7 @@ $('#dropped button').onclick = () => send('noted');
 $('#settings').onclick = () => openSettings();
 $('#open').onclick = () => openNogon();
 $('#auto').onchange = () => send('settings', { changes: { auto: $('#auto', HTMLInputElement).checked } });
-$('#label-text').oninput = () => { labelFor = view().key ?? ''; };
+$('#label-text').oninput = () => { labelFor = currentKey; };
 $('#label').onsubmit = (event) => {
   event.preventDefault();
   const label = $('#label-text', HTMLInputElement).value.trim();
