@@ -12,8 +12,8 @@ const input = (/** @type {string} */ selector) => $(selector, HTMLInputElement);
 /** Whether the form is about something else than what's in use. */
 let edited = false;
 let connecting = false;
-/** How many of the addresses work, and which one was in use then. */
-let summary = { base: '', text: '' };
+/** How many of the addresses work, which one was in use then, and whether Nogon was just connected to in this page. */
+let summary = { base: '', text: '', connected: false };
 /** Where something else answered on the computer that Nogon should be on. */
 let neighbour = { base: '', elsewhere: '' };
 let list = '';
@@ -148,7 +148,7 @@ async function connect(anyway) {
       edited = true;
       result('');
       const row = asked[answer.wrong];
-      say(row, 'This isn’t a web address.', 'bad');
+      say(row, fieldIn(row).value.trim() ? 'This isn’t a web address.' : 'Enter the address you open Nogon with.', 'bad');
       fieldIn(row).ariaInvalid = 'true';
       // With the next letter it may be one.
       fieldIn(row).addEventListener('input', () => sayNothing(row), { once: true });
@@ -160,7 +160,7 @@ async function connect(anyway) {
     const each = answer.each;
     const several = each.length > 1;
     const working = each.filter(({ ok }) => ok).length;
-    summary = { base: answer.base, text: !several ? '' : working < each.length ? `${working} of ${each.length} addresses ${working === 1 ? 'works' : 'work'} from here.` : working === 2 ? 'Both addresses work from here.' : `All ${working} addresses work from here.` };
+    summary = { base: answer.base, connected: answer.ok, text: !several ? '' : working < each.length ? `${working} of ${each.length} addresses ${working === 1 ? 'works' : 'work'} from here.` : working === 2 ? 'Both addresses work from here.' : `All ${working} addresses work from here.` };
     const { title, help } = explainServer(answer.code, { address: answer.base, detail: answer.detail, elsewhere: answer.elsewhere, token: !!form.token, mac, here: true, reached: reached(answer.base), several });
     const typing = edited;
     const used = answer.info || anyway;
@@ -210,7 +210,10 @@ function showServer() {
     const { title, help } = explainServer(link.code, { address: base, detail: link.detail, token: !!token, mac, here: true, reached: reached(base), several: addresses.length > 1, elsewhere: neighbour.base === base ? neighbour.elsewhere : '' });
     result(title, help, 'bad');
   } else if (link.state === 'ok') {
-    result(`Connected to Nogon${data.server?.version ? ` ${data.server.version}` : ''} at ${at}`, `${summary.base === base ? summary.text : ''} If the official Nogon extension is installed, turn it off. Otherwise every page is sent twice.`.trim());
+    // What was found out by connecting here goes with that connection. The reminder of Nogon's own extension belongs to the
+    // moment of connecting: later on it would only hide what the line above has to say.
+    const said = summary.base === base ? [summary.text, summary.connected && 'If the official Nogon extension is installed, turn it off. Otherwise every page is sent twice.'].filter(Boolean).join(' ') : '';
+    result(`Connected to Nogon${data.server?.version ? ` ${data.server.version}` : ''} at ${at}`, said);
     // While it's looked for, what was known still stands.
   } else if (link.state !== 'checking') result('');
 }

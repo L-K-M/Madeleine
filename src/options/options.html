@@ -53,8 +53,11 @@
     <section>
       <h2>What gets saved</h2>
       <div class="setting">
-        <label for="auto">Save pages automatically</label>
-        <input id="auto" type="checkbox" role="switch">
+        <div>
+          <label for="auto">Save pages automatically</label>
+          <p id="auto-help" class="quiet">Pages you’re signed in to are saved as well, for example webmail. Leave a website out with the “Never save” button for that website, under “Label and rules” in Madeleine’s popup.</p>
+        </div>
+        <input id="auto" type="checkbox" role="switch" aria-describedby="auto-help">
       </div>
       <div class="setting">
         <label for="delay">Wait until a page has been in view for</label>

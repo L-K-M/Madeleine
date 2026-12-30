@@ -21,7 +21,7 @@ describe('the settings page in use', { skip: missing, timeout: 100_000 }, () => 
   });
   after(async () => { await browser?.close(); await Promise.all([site, nogon, another, net].map((server) => server?.close())); });
 
-  const { says, press, type, settings } = person(() => browser);
+  const { popup, says, press, type, settings } = person(() => browser);
   /** Puts something into the address field and leaves the cursor there. @param {string} text */
   const address = async (text) => {
     await browser.firefox.run(() => { const field = /** @type {HTMLInputElement} */ (document.getElementById('address')); field.focus(); field.select(); });
@@ -52,6 +52,30 @@ describe('the settings page in use', { skip: missing, timeout: 100_000 }, () => 
     await nogon.start();
     await says(/Connected to Nogon/, 15_000);
     await browser.shut(tab);
+  });
+
+  test('the settings say what is saved, and remind of Nogon’s own extension only when a connection was made here', async () => {
+    const tab = await settings();
+    // Nothing was connected in this page, so the reminder isn’t repeated.
+    assert.doesNotMatch(await says(/Connected to Nogon/), /official Nogon extension/);
+    assert.equal(await browser.firefox.run(() => document.getElementById('auto-help')?.textContent), 'Pages you’re signed in to are saved as well, for example webmail. Leave a website out with the “Never save” button for that website, under “Label and rules” in Madeleine’s popup.');
+    assert.equal(await browser.firefox.run(() => document.getElementById('auto')?.getAttribute('aria-describedby')), 'auto-help', 'the switch says what it does to whoever asks');
+    await press('Connect');
+    await says(/Connected to Nogon[^]*If the official Nogon extension is installed, turn it off/);
+    // An empty address is asked for in so many words.
+    await browser.fill({ address: '', others: [] });
+    await press('Connect');
+    await says(/Enter the address you open Nogon with\./);
+    assert.equal(await browser.firefox.run(() => document.activeElement?.id), 'address');
+    await browser.shut(tab);
+    // What the help points to is there and called that, in the popup, under "Label and rules".
+    const page = await browser.visit(`${site.base}rules`);
+    const view = await popup(`${site.base}rules`);
+    await says(/Label and rules/);
+    assert.equal(await browser.firefox.run(() => document.querySelector('#more summary')?.textContent), 'Label and rules');
+    assert.deepEqual(await browser.firefox.run(() => ['never-page', 'never-site'].map((id) => document.getElementById(id)?.textContent)), ['Never save this page', `Never save ${new URL(site.base).hostname}`]);
+    await browser.shut(view);
+    await browser.shut(page);
   });
 
   test('what is typed while Nogon is looked for stays', async () => {
