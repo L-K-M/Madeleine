@@ -13,8 +13,32 @@ const MARKED_FOR = 2500;
 
 /** @type {Promise<HTMLImageElement> | undefined} */
 let picture;
-/** What the button shows, or will in a moment. @type {{ badge?: string, title?: string, icon?: string }} */
+
+/** The icon, loaded once. A failure isn't kept: the next draw tries again. */
+function loadPicture() {
+  return picture ??= new Promise((resolve, reject) => {
+    const image = new Image(SIZE, SIZE);
+    image.onload = () => resolve(image);
+    image.onerror = () => {
+      picture = undefined;
+      reject(new Error('The toolbar icon could not be read'));
+    };
+    image.src = '/icons/madeleine.svg';
+  });
+}
+/** What the button shows, or will in a moment. @type {{ badge?: string, title?: string }} */
 const shown = {};
+/** The icon the latest request asked for, applied or still on its way. Undefined when the last attempt was refused. @type {string | undefined} */
+let current;
+/** Goes up with every icon request, so a late completion can't invalidate a newer one. */
+let generation = 0;
+
+/**
+ * Firefox is not waited for in between. A refusal must not escape show(), which main.js
+ * calls without awaiting it.
+ * @param {Promise<unknown>} done
+ */
+const noted = (done) => done.catch((error) => console.error('The toolbar button could not be updated', error));
 /** @type {'done' | 'failed'} */
 let mark = 'done';
 let markedUntil = 0;
@@ -60,36 +84,52 @@ export async function show(status, settings, mac) {
   // Nobody waits for Firefox in between. When it's busy, something newer could be overtaken otherwise.
   if (badge !== shown.badge) {
     shown.badge = badge;
-    void browser.action.setBadgeText({ text: badge });
-    void browser.action.setBadgeBackgroundColor({ color: badge === '!' ? '#c4320a' : '#5b5b66' });
-    void browser.action.setBadgeTextColor({ color: '#ffffff' });
+    noted(browser.action.setBadgeText({ text: badge }));
+    noted(browser.action.setBadgeBackgroundColor({ color: badge === '!' ? '#c4320a' : '#5b5b66' }));
+    noted(browser.action.setBadgeTextColor({ color: '#ffffff' }));
   }
   if (title !== shown.title) {
     shown.title = title;
-    void browser.action.setTitle({ title });
+    noted(browser.action.setTitle({ title }));
   }
   const icon = `${step} ${dim}`;
-  if (icon === shown.icon) return;
-  shown.icon = icon;
-  const look = step === '' && !dim ? { path: '/icons/madeleine.svg' } : { imageData: { [SIZE]: await draw(step, dim) } };
+  // The latest request decides; an identical one neither waits nor draws again.
+  if (icon === current) return;
+  current = icon;
+  const mine = ++generation;
   // Only drawing takes a moment.
-  if (icon === shown.icon) await browser.action.setIcon(look);
+  const drawn = step === '' && !dim ? null : await draw(step, dim);
+  const look = drawn ? { imageData: { [SIZE]: drawn } } : { path: '/icons/madeleine.svg' };
+  // A newer request has taken over meanwhile: it sees to the icon.
+  if (mine !== generation) return;
+  try {
+    await browser.action.setIcon(look);
+  } catch (error) {
+    // It didn't take. Only this request is invalidated — never a newer one, and never by
+    // rolling back — so the next call may draw the same icon again. The failure must not
+    // escape show(), which main.js calls without awaiting it.
+    console.error('Could not set the toolbar icon', error);
+    if (mine === generation) current = undefined;
+  }
 }
 
-/** @param {number | string} step @param {boolean} dim */
+/**
+ * Draws the button. Without the icon the progress bar and the marks are still drawn, on an
+ * empty background.
+ * @param {number | string} step @param {boolean} dim
+ * @returns {Promise<ImageData | null>} null when there is nothing to draw at all
+ */
 async function draw(step, dim) {
-  picture ??= new Promise((resolve, reject) => {
-    const image = new Image(SIZE, SIZE);
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = '/icons/madeleine.svg';
-  });
+  const image = await loadPicture().catch(() => null);
+  if (!image && step === '') return null;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
   const c = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
-  c.globalAlpha = dim && step === '' ? 0.45 : 1;
-  c.drawImage(await picture, 0, 0, SIZE, SIZE);
-  c.globalAlpha = 1;
+  if (image) {
+    c.globalAlpha = dim && step === '' ? 0.45 : 1;
+    c.drawImage(image, 0, 0, SIZE, SIZE);
+    c.globalAlpha = 1;
+  }
   if (typeof step === 'string' && step) {
     c.fillStyle = step === 'done' ? '#17803d' : '#c4320a';
     c.beginPath();
