@@ -134,7 +134,24 @@ function list(parent, rows) {
   const text = JSON.stringify(rows);
   if (parent.getAttribute('data-rows') === text) return;
   parent.setAttribute('data-rows', text);
-  parent.replaceChildren(...rows.map(([name, state, address]) => make('li', { title: address }, make('span', { textContent: name }), make('span', { textContent: state }))));
+  const active = document.activeElement;
+  const focus = active instanceof HTMLButtonElement && active.classList.contains('page-open') ? active.dataset.address : undefined;
+  parent.replaceChildren(...rows.map(([name, state, address]) => {
+    /** @type {HTMLElement} */
+    let first;
+    if (/^https?:/i.test(address)) {
+      const open = make('button', { type: 'button', className: 'page-open', title: address, ariaLabel: `${name}, ${state}, open page` }, make('span', { textContent: name }));
+      open.dataset.address = address;
+      open.onclick = () => void leave(address);
+      first = open;
+    } else {
+      first = make('span', { title: address, textContent: name });
+    }
+    return make('li', null, first, make('span', { textContent: state }));
+  }));
+  if (focus) for (const open of parent.querySelectorAll('button.page-open')) {
+    if (open instanceof HTMLButtonElement && open.dataset.address === focus) { open.focus(); break; }
+  }
 }
 
 /**

@@ -156,7 +156,10 @@ describe('words', () => {
     assert.equal(sizeOf(9e6, 8.4e6), '8.4 of 8.4 MB');
     assert.deepEqual([duration(400), duration(59_400), duration(61_000), duration(3_600_000), duration(49 * 3_600_000)], ['0 s', '59 s', '1 min', '1 h', '2 days']);
     assert.deepEqual([ago(0, 10_000), ago(0, 300_000)], ['just now', '5 min ago']);
-    assert.deepEqual([count(1, 'page'), count(1200, 'page')], ['1 page', '1,200 pages']);
+    const then = new Date(2024, 5, 10, 12);
+    assert.equal(ago(then.getTime(), new Date(2026, 5, 15, 12).getTime()), `on ${then.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`);
+    const number = new Intl.NumberFormat();
+    assert.deepEqual([count(1, 'page'), count(1200, 'page')], [`${number.format(1)} page`, `${number.format(1200)} pages`]);
   });
   test('every kind of trouble has a title and says what helps', () => {
     for (const code of /** @type {Code[]} */ (['no-server', 'offline', 'refused', 'unknown-host', 'timeout', 'broken', 'network', 'certificate', 'https-only', 'scheme', 'wrong-host', 'gateway', 'busy', 'auth', 'proxy', 'invalid', 'read-only', 'not-nogon', 'permission', 'server-error', 'slow', 'stuck'])) {

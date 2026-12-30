@@ -102,8 +102,8 @@ function reached(base) { return settings().addresses.some((address) => address.b
 function addHeader({ name, value } = { name: '', value: '' }) {
   const remove = make('button', { type: 'button', textContent: 'Remove' });
   const row = make('li', null,
-    make('input', { type: 'text', value: name, placeholder: 'Name', ariaLabel: 'Header name', spellcheck: false }),
-    make('input', { type: 'text', value, placeholder: 'Value', ariaLabel: 'Header value', spellcheck: false }),
+    make('input', { type: 'text', value: name, placeholder: 'Name', ariaLabel: 'Header name', autocomplete: 'off', spellcheck: false }),
+    make('input', { type: 'text', value, placeholder: 'Value', ariaLabel: 'Header value', autocomplete: 'off', spellcheck: false }),
     remove);
   remove.onclick = () => { row.remove(); changed(); $('#add-header').focus(); };
   nameButton(row);
@@ -301,7 +301,7 @@ function render() {
       return make('li', { id: item.id, tabIndex: -1 },
         make('div', { className: 'page' },
           make('p', { textContent: name, title: item.url }),
-          ...(share === undefined ? [] : [make('progress')]),
+          ...(share === undefined ? [] : [make('progress', { ariaLabel: `Upload progress for ${name}` })]),
           make('p', { className: 'quiet' })),
         // Pages that wait for the server all go together, so trying one of them makes no sense.
         ...(actions ? [make('div', { className: 'row' }, ...('tries' in item && item.tries ? [again] : []), discard)] : []));

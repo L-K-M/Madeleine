@@ -1,4 +1,4 @@
-body { width: 350px; margin: 0; }
+body { width: 350px; max-width: 100%; margin: 0; }
 section, footer { padding: 14px 16px; }
 section + section, footer { border-top: 1px solid var(--line); }
 
@@ -45,11 +45,32 @@ summary { width: fit-content; padding: 4px 0; color: var(--accent); cursor: poin
 li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 3px 0; }
 li > :first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 li > :last-child { flex: none; color: var(--quiet); font-variant-numeric: tabular-nums; }
+button.page-open {
+  flex: 1 1 auto;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  color: inherit;
+  text-align: start;
+}
+button.page-open:hover { background: transparent; text-decoration: underline; text-underline-offset: 2px; }
+button.page-open span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (pointer: coarse) {
+  button.page-open { display: flex; align-items: center; min-height: 44px; }
+  button.page-open span { flex: 1; }
+}
 #recent ul { margin-top: 4px; }
 
 footer { padding-block: 8px; }
 footer label { display: flex; align-items: center; justify-content: space-between; min-height: 32px; cursor: pointer; }
 footer .row { justify-content: space-between; margin-inline: -9px; }
+
+/* Narrow popups have no room to spare. */
+@media (max-width: 349px) {
+  section { padding-block: 10px; }
+  li { padding-block: 1px; }
+}
 
 /* On phones the popup is a page of its own. */
 @media (min-width: 420px) { body { width: auto; max-width: 480px; margin-inline: auto; } }

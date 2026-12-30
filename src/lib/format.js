@@ -28,8 +28,9 @@ export function ago(then, now = Date.now()) {
   const ms = now - then;
   if (ms < 45_000) return 'just now';
   if (ms < 24 * 3_600_000) return `${duration(ms)} ago`;
-  return `on ${new Date(then).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  const date = new Date(then);
+  return `on ${date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(date.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }) })}`;
 }
 
 /** @param {number} n @param {string} one @param {string} [many] */
-export const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+export const count = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
