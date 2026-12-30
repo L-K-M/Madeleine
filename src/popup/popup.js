@@ -120,7 +120,7 @@ function render() {
   // While something needs attention, what went well can wait.
   const before = !code && $('#queue').hidden ? data.recent.filter((o) => o.url !== page.key).slice(0, ROWS) : [];
   $('#recent').hidden = !before.length;
-  list($('#recent ul'), before.map((o) => row(o, o.code ? 'not saved' : ago(o.at, now))));
+  list($('#recent ul'), before.map((o) => row(o, o.code ? 'not saved' : ago(o.at, now))), true);
 
   $('#auto', HTMLInputElement).checked = settings().auto;
   $('footer').hidden = !settings().addresses.length;
@@ -129,12 +129,30 @@ function render() {
 /** @param {{ title: string, url: string }} page @param {string} state */
 const row = (page, state) => [page.title || page.url, state, page.url];
 
-/** @param {Element} parent @param {string[][]} rows */
-function list(parent, rows) {
+/** @param {Element} parent @param {string[][]} rows @param {boolean} [clickable] renders web addresses as links */
+function list(parent, rows, clickable = false) {
   const text = JSON.stringify(rows);
   if (parent.getAttribute('data-rows') === text) return;
+  // Remember which link had focus, by its address, so focus survives a rebuild
+  // triggered by a changed timestamp.
+  const focused = clickable && document.activeElement instanceof HTMLAnchorElement
+    ? document.activeElement.href
+    : null;
   parent.setAttribute('data-rows', text);
-  parent.replaceChildren(...rows.map(([name, state, address]) => make('li', { title: address }, make('span', { textContent: name }), make('span', { textContent: state }))));
+  parent.replaceChildren(...rows.map(([name, state, address]) => {
+    const web = clickable && /^https?:/.test(address);
+    const label = web
+      ? make('a', { textContent: name, href: address })
+      : make('span', { textContent: name });
+    if (web) label.onclick = (event) => { event.preventDefault(); leave(address); };
+    const item = make('li', { title: address }, label, make('span', { textContent: state }));
+    if (web) item.classList.add('link');
+    return item;
+  }));
+  if (focused) {
+    const link = [...parent.querySelectorAll('a')].find((a) => a.href === focused);
+    link?.focus();
+  }
 }
 
 /**

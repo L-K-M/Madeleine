@@ -270,6 +270,66 @@ describe('popup and settings', { skip: missing, timeout: 100_000 }, () => {
     assert.deepEqual(missed, []);
   });
 
+  test('recent pages are keyboard-accessible links, only for web addresses', async () => {
+    const page = await browser.visit(`${site.base}first`);
+    await arrives('first');
+    const view = await popup('first');
+    await says(/^Saved/);
+    // The open page is filtered out of the recent list (o.url !== page.key),
+    // so the synthetic entries must use different addresses.
+    const webUrl = `${site.base}other`;
+    const fixture = [
+      { url: webUrl, title: 'Other page', kind: 'page', at: Date.now(), level: 0, manual: false },
+      { url: 'about:blank', title: 'Not a web page', kind: 'page', at: Date.now(), level: 0, manual: false },
+    ];
+    // Save the prior data and set the fixture inside the extension context.
+    const prior = await browser.within(async (rows) => {
+      const { browser } = /** @type {any} */ (globalThis);
+      const { recent } = await browser.storage.session.get('recent');
+      await browser.storage.session.set({ recent: rows });
+      return recent;
+    }, fixture);
+    await until('the recent list to show the link', () => browser.firefox.run(() => document.querySelectorAll('#recent a').length === 1).catch(() => false));
+    const look = await browser.firefox.run(() => {
+      const link = document.querySelector('#recent a');
+      const items = [...document.querySelectorAll('#recent li')];
+      return {
+        tag: link?.tagName,
+        href: link?.href,
+        count: items.length,
+        spans: items.filter((li) => li.querySelector('span') && !li.querySelector('a')).length,
+      };
+    });
+    assert.equal(look.tag, 'A');
+    assert.equal(look.href, webUrl);
+    assert.equal(look.count, 2);
+    assert.equal(look.spans, 1, 'non-web addresses are not links');
+    // Focus survives a rebuild triggered by a changed timestamp. Wait for the
+    // row's time text to actually change, not for a fixed delay.
+    await browser.firefox.run(() => document.querySelector('#recent a').focus());
+    const timeBefore = await browser.firefox.run(() => document.querySelector('#recent li span:last-child')?.textContent);
+    await browser.within(async (rows) => {
+      const { browser } = /** @type {any} */ (globalThis);
+      await browser.storage.session.set({ recent: rows });
+    }, fixture.map((row) => ({ ...row, at: row.at - 60_000 })));
+    await until('the row time to change', async () => {
+      const now = await browser.firefox.run(() => document.querySelector('#recent li span:last-child')?.textContent);
+      return now !== timeBefore;
+    });
+    const stillFocused = await browser.firefox.run((expected) => {
+      const el = document.activeElement;
+      return el?.tagName === 'A' && el.href === expected;
+    }, webUrl);
+    assert.ok(stillFocused, 'focus stays on the link after a timestamp change rebuilds the list');
+    // Restore the prior data.
+    await browser.within(async (rows) => {
+      const { browser } = /** @type {any} */ (globalThis);
+      await browser.storage.session.set({ recent: rows });
+    }, prior);
+    await browser.shut(view);
+    await browser.shut(page);
+  });
+
   test('the extension reports no errors of its own', async () => {
     assert.deepEqual((await browser.problems()).filter((/** @type {string} */ error) => !/Made up by a test/.test(error)), []);
   });

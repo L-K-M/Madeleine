@@ -43,6 +43,9 @@ summary { width: fit-content; padding: 4px 0; color: var(--accent); cursor: poin
 .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
 .head .plain { min-height: 28px; margin-inline-end: -9px; padding-block: 2px; }
 li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 3px 0; }
+li.link { border-radius: 4px; margin-inline: -4px; padding-inline: 4px; }
+li.link:hover { background: var(--hover); }
+li.link a { color: inherit; text-decoration: none; }
 li > :first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 li > :last-child { flex: none; color: var(--quiet); font-variant-numeric: tabular-nums; }
 #recent ul { margin-top: 4px; }
