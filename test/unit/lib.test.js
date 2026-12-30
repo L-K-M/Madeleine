@@ -6,6 +6,7 @@ import { codeFor, judge } from '../../src/background/nogon.js';
 import { candidates, fileName, isLocalNetwork, isLoopback, isOnServer, pageUrl, shortAddress, storedUrl } from '../../src/lib/address.js';
 import { explainPage, explainServer } from '../../src/lib/errors.js';
 import { ago, count, duration, size, sizeOf } from '../../src/lib/format.js';
+import { MAX_ICON, safeIcon } from '../../src/lib/icons.js';
 import { describePage } from '../../src/lib/page-state.js';
 import { isSkipped, pageRule, siteName, siteRule, toRegExp } from '../../src/lib/rules.js';
 import { dueAt, isUpdate } from '../../src/lib/versions.js';
@@ -365,5 +366,42 @@ describe('the address a page is stored under', () => {
     assert.equal(pageAddress('https://x.org/a?utm_source=n&b=1&utm=2#c'), 'https://x.org/a?b=1');
     assert.equal(pageAddress('https://x.org/a?utmost=1&b=%20'), 'https://x.org/a?utmost=1&b=%20');
     assert.equal(pageAddress('https://x.org/a?utm_medium=x'), 'https://x.org/a');
+  });
+});
+
+describe('the favicon shown in the popup', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+  test('a small raster data URI is accepted', () => {
+    assert.equal(safeIcon(png), png);
+    assert.equal(safeIcon('data:image/gif;base64,R0lGODlhAQABAAAAACw='), 'data:image/gif;base64,R0lGODlhAQABAAAAACw=');
+    assert.equal(safeIcon('data:image/jpeg;base64,/9j/4AAQSkZJRg=='), 'data:image/jpeg;base64,/9j/4AAQSkZJRg==');
+    assert.equal(safeIcon('data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOH/aaa6620JAAA='), 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOH/aaa6620JAAA=');
+    assert.equal(safeIcon('data:image/x-icon;base64,AAABAAEAEBAAAAAAIABoBAAAFgAAACgAAAAQAAAAIAAAAAEAIAAAAAAAQAQAAAAAAAAAAAAAAAAAAAAAAAD///8A'), 'data:image/x-icon;base64,AAABAAEAEBAAAAAAIABoBAAAFgAAACgAAAAQAAAAIAAAAAEAIAAAAAAAQAQAAAAAAAAAAAAAAAAAAAAAAAD///8A');
+  });
+
+  test('a remote URL is rejected, so the popup never makes a request', () => {
+    assert.equal(safeIcon('https://example.com/tracker.png'), '');
+    assert.equal(safeIcon('http://evil.com/favicon.ico'), '');
+    assert.equal(safeIcon('//example.com/icon.png'), '');
+    assert.equal(safeIcon(''), '');
+  });
+
+  test('an SVG is rejected, even as a data URI', () => {
+    assert.equal(safeIcon('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>'), '');
+    assert.equal(safeIcon('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4='), '');
+  });
+
+  test('an unknown or non-raster type is rejected', () => {
+    assert.equal(safeIcon('data:image/tiff;base64,AA=='), '');
+    assert.equal(safeIcon('data:application/octet-stream;base64,AA=='), '');
+    assert.equal(safeIcon('data:text/html,<script>alert(1)</script>'), '');
+  });
+
+  test('an oversized image is rejected', () => {
+    const big = `data:image/png;base64,${'A'.repeat(MAX_ICON)}`;
+    assert.equal(safeIcon(big), '', 'at the limit plus the MIME header');
+    const justUnder = `data:image/png;base64,${'A'.repeat(MAX_ICON - 100)}`;
+    assert.equal(safeIcon(justUnder), justUnder);
   });
 });

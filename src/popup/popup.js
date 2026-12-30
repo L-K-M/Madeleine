@@ -3,6 +3,7 @@
 import { isOnServer, pageUrl, shortAddress } from '../lib/address.js';
 import { explainServer } from '../lib/errors.js';
 import { ago, count, duration } from '../lib/format.js';
+import { safeIcon } from '../lib/icons.js';
 import { NEEDS_USER } from '../lib/needs-user.js';
 import { describePage } from '../lib/page-state.js';
 import { siteName } from '../lib/rules.js';
@@ -22,6 +23,7 @@ const tab = asked ? await browser.tabs.get(asked) : (await browser.tabs.query({ 
 const tabId = /** @type {number} */ (tab?.id);
 let url = pageUrl(tab?.url ?? '');
 let title = tab?.title ?? '';
+let favIconUrl = safeIcon(tab?.favIconUrl ?? '');
 let loading = tab?.status === 'loading';
 /** The page that has been asked for, until it's there. It may have to load first. */
 let wanted = '';
@@ -45,6 +47,14 @@ function render() {
   write($('#heading'), page.heading);
   write($('#when'), page.when ?? '');
   write($('#title'), page.key ? title || url : '');
+  const icon = $('#favicon', HTMLImageElement);
+  const show = page.key && favIconUrl;
+  icon.hidden = !show;
+  if (show && icon.src !== favIconUrl) {
+    icon.src = favIconUrl;
+  } else if (!show && icon.src) {
+    icon.removeAttribute('src');
+  }
   write($('#text'), page.text ?? '');
   $('#progress').hidden = !page.progress;
   if (page.progress) {
@@ -213,6 +223,12 @@ $('#show-all').onclick = () => openSettings('#waiting');
 $('#dropped button').onclick = () => send('noted');
 $('#settings').onclick = () => openSettings();
 $('#open').onclick = () => openNogon();
+$('#favicon', HTMLImageElement).onerror = () => {
+  // A data URI that doesn't decode: hide the broken image and forget it,
+  // so the next render doesn't try to show it again.
+  favIconUrl = '';
+  $('#favicon', HTMLImageElement).hidden = true;
+};
 $('#auto').onchange = () => send('settings', { changes: { auto: $('#auto', HTMLInputElement).checked } });
 $('#label-text').oninput = () => { labelFor = view().key ?? ''; };
 $('#label').onsubmit = (event) => {
@@ -246,8 +262,13 @@ for (const scope of ['page', 'site']) {
 
 browser.tabs.onUpdated.addListener((id, changes) => {
   if (id !== tabId) return;
-  if (changes.url) url = pageUrl(changes.url);
+  if (changes.url) {
+    url = pageUrl(changes.url);
+    // A new page has no icon yet; the old one belongs to the page that left.
+    favIconUrl = '';
+  }
   title = changes.title ?? title;
+  if (changes.favIconUrl !== undefined) favIconUrl = safeIcon(changes.favIconUrl);
   if (changes.status) loading = changes.status === 'loading';
   render();
 });
