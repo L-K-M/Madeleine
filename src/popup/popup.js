@@ -18,7 +18,20 @@ const WEB = { origins: ['http://*/*', 'https://*/*'] };
 const REMEDIES = { setup: 'Set up Nogon', address: 'Change address', token: 'Change token', headers: 'Change headers', open: 'Open it in a tab', allow: 'Allow access' };
 
 const asked = Number(new URLSearchParams(location.search).get('tab'));
-const tab = asked ? await browser.tabs.get(asked) : (await browser.tabs.query({ active: true, currentWindow: true }))[0];
+/** The tab the popup is about. When an explicit tab was requested but is gone, this is undefined:
+ *  we do not fall back to another tab, because the user asked about this one specifically. */
+async function findTab() {
+  if (asked) {
+    try {
+      return await browser.tabs.get(asked);
+    } catch {
+      return undefined;
+    }
+  }
+  return (await browser.tabs.query({ active: true, currentWindow: true }))[0];
+}
+const tab = await findTab();
+const tabGone = !!asked && !tab;
 const tabId = /** @type {number} */ (tab?.id);
 let url = pageUrl(tab?.url ?? '');
 let title = tab?.title ?? '';
@@ -35,7 +48,7 @@ const data = await follow(render);
 const settings = () => /** @type {Settings} */ ({ addresses: [], auto: true, label: '', ...data.settings });
 
 function view() {
-  return describePage({ url, known: data.tabs[tabId], status: data.status, saved: data.saved, recent: data.recent, settings: settings(), server: data.server, item: far, loading, asked: wanted === url });
+  return describePage({ url, known: data.tabs[tabId], status: data.status, saved: data.saved, recent: data.recent, settings: settings(), server: data.server, item: far, loading, asked: wanted === url, gone: tabGone });
 }
 
 function render() {
