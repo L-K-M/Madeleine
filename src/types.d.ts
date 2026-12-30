@@ -138,9 +138,11 @@ interface TabState {
   /** Address it's stored under. */
   key: string;
   title: string;
-  kind: 'page' | 'pdf';
-  /** Why it won't be saved by itself. */
-  skip: '' | 'off' | 'rule' | 'error-page' | 'nogon' | 'no-server' | 'pdf-off' | 'empty';
+  kind: 'page' | 'pdf' | 'other';
+  /** Why it won't be saved by itself. `kind`: a document nothing is read from, such as an image on its own. */
+  skip: '' | 'off' | 'rule' | 'error-page' | 'nogon' | 'no-server' | 'pdf-off' | 'empty' | 'kind';
+  /** The content type of a document of another kind. */
+  type?: string;
   status: number;
   /** A PDF is being read from Firefox. */
   reading?: boolean;

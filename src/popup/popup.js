@@ -4,14 +4,14 @@ import { isOnServer, pageUrl, shortAddress } from '../lib/address.js';
 import { explainServer } from '../lib/errors.js';
 import { ago, count, duration } from '../lib/format.js';
 import { NEEDS_USER } from '../lib/needs-user.js';
-import { describePage } from '../lib/page-state.js';
+import { describePage, readerOf } from '../lib/page-state.js';
 import { siteName } from '../lib/rules.js';
 import { isUpdate } from '../lib/versions.js';
 import { $, busy, follow, mac, make, send, write } from '../ui/dom.js';
 
 /** Rows per list. The settings page shows all. */
 const ROWS = 4;
-/** Other pages come and go within a second. Only what takes longer is worth a line. */
+/** Other pages come and go within a second. Only what takes longer is worth a line, and a page that finished loading gets this long to be heard from. */
 const NOTICEABLE = 1500;
 const WEB = { origins: ['http://*/*', 'https://*/*'] };
 /** @type {Record<import('../lib/errors.js').Remedy, string>} */
@@ -23,6 +23,10 @@ const tabId = /** @type {number} */ (tab?.id);
 let url = pageUrl(tab?.url ?? '');
 let title = tab?.title ?? '';
 let loading = tab?.status === 'loading';
+/** When the page finished loading, or 0 while it still is. */
+let complete = loading ? 0 : Date.now();
+/** Whether the background has answered since the popup opened. A message from the page that was on its way has arrived by then. */
+let answered = false;
 /** The page that has been asked for, until it's there. It may have to load first. */
 let wanted = '';
 /** The page's place in the queue, if it's too far back to be in the list. @type {Item | undefined} */
@@ -35,7 +39,8 @@ const data = await follow(render);
 const settings = () => /** @type {Settings} */ ({ addresses: [], auto: true, label: '', ...data.settings });
 
 function view() {
-  return describePage({ url, known: data.tabs[tabId], status: data.status, saved: data.saved, recent: data.recent, settings: settings(), server: data.server, item: far, loading, asked: wanted === url });
+  return describePage({ url, known: data.tabs[tabId], status: data.status, saved: data.saved, recent: data.recent, settings: settings(), server: data.server, item: far, loading, asked: wanted === url,
+    unheard: answered && !!complete && Date.now() - complete > NOTICEABLE });
 }
 
 function render() {
@@ -71,7 +76,8 @@ function render() {
   $('#label').hidden = !mine;
   const ruled = data.tabs[tabId]?.skip === 'rule';
   $('#never-page').hidden = $('#never-site').hidden = ruled;
-  write($('#never-site'), `Never save ${siteName(url)}`);
+  // In Reader Mode the rule is for the article under it, so that is the website it is about.
+  write($('#never-site'), `Never save ${siteName(readerOf(url) || url)}`);
   if ((page.item || saved) && labelFor !== page.key) {
     labelFor = page.key ?? '';
     // A later version that's still waiting may have none of its own. Then it keeps the one that Nogon has.
@@ -190,6 +196,7 @@ async function act(action) {
   const id = view().item?.id;
   if (action === 'settings') return openSettings();
   if (action === 'rules') return openNogon('rules');
+  if (action === 'normal') return browser.tabs.update(tabId, { url: view().key });
   if (action === 'retry' || action === 'discard') {
     await send(action, { ids: [id] });
     return look();
@@ -199,7 +206,7 @@ async function act(action) {
   const { ok, code } = await send('save', { tabId }).finally(() => { wanted = ''; });
   if (!ok && code === 'left') note('This tab has moved on to another page. Try again if you want to save that one.', { bad: true });
   if (!ok && code === 'loading') note('This page takes very long to load. Try again once it’s there.', { bad: true });
-  if (!ok && code === 'unreadable') note('Firefox doesn’t let extensions read this page. If it was open before Madeleine was installed, reload it.', { bad: true });
+  if (!ok && code === 'unreadable') note('Madeleine can’t read this page. If it was open before Madeleine was installed or updated, reload it.', { bad: true });
 }
 
 $('#try').onclick = () => busy($('#try', HTMLButtonElement), () => send('retry'));
@@ -248,12 +255,16 @@ browser.tabs.onUpdated.addListener((id, changes) => {
   if (id !== tabId) return;
   if (changes.url) url = pageUrl(changes.url);
   title = changes.title ?? title;
-  if (changes.status) loading = changes.status === 'loading';
+  if (changes.status) {
+    loading = changes.status === 'loading';
+    if (!loading) complete = Date.now();
+  }
   render();
 });
 /** Asks how it is with the page, and by the way whether Nogon is there. */
 async function look() {
   far = (await send('look', { tabId }))?.item;
+  answered = true;
   render();
 }
 setInterval(render, 1000);

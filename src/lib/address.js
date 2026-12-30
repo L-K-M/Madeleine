@@ -102,6 +102,12 @@ export function fileName(url) {
   }
 }
 
+/**
+ * Whether an address calls a page a PDF: by the end of its path, whatever its case and whatever else is asked for there.
+ * @param {string} url
+ */
+export const namesPdf = (url) => /\.pdf$/i.test(new URL(url).pathname);
+
 /** One of Nogon's addresses, the way it was entered or found. @param {Address} address */
 export const shown = ({ typed, base }) => typed ?? base;
 

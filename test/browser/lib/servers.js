@@ -173,6 +173,10 @@ export async function website() {
     '/clock': () => html('Clock', `<p>${LOREM.repeat(6)}</p><p id="c">0</p>`) + '<script>setInterval(() => { document.getElementById("c").textContent = new Date().toLocaleTimeString(); }, 300);</script>',
     '/plain.txt': () => [200, { 'content-type': 'text/plain' }, 'Just text, no markup.'],
     '/paper': () => [200, { 'content-type': 'application/pdf' }, pdf('Hello from a PDF')],
+    // A PDF behind an address in upper case, with something else asked for there.
+    '/report.PDF': () => [200, { 'content-type': 'application/pdf' }, pdf('Signed and sealed')],
+    // A document of another kind: shown by Firefox, but nothing a page is made of.
+    '/picture.png': () => [200, { 'content-type': 'image/png' }, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')],
     '/thick': () => [200, { 'content-type': 'application/pdf', 'transfer-encoding': 'chunked' }, Buffer.concat([pdf('A thick one'), Buffer.alloc(4_000_000, '%')])],
     '/results': (url) => html('Results', `<a id="r" href="http://localhost:${port}/found"><h3>The found page</h3></a> ${url.search}`),
     '/filling': () => html('Filling', '<main>Loading…</main><img src="/afterwards">') + `<script>setTimeout(() => { document.querySelector('main').innerHTML = '<p>The whole story. ${LOREM.repeat(6)}</p>'; }, 1500);</script>`,

@@ -240,6 +240,65 @@ describe('popup and settings', { skip: missing, timeout: 100_000 }, () => {
     await browser.shut(page);
   });
 
+  test('a page Madeleine can’t see is called that, and why', async () => {
+    // An image on its own is a document of another kind.
+    const picture = await browser.visit(`${site.base}picture.png`);
+    // The tab is still the one from before while the image is on its way, and a script begun there comes to nothing.
+    await until('the image to be shown as an image', () => browser.firefox.run(() => document.contentType === 'image/png').catch(() => false));
+    let view = await popup('picture.png');
+    assert.match(await says(/Madeleine doesn’t save an image\. It saves web pages, PDFs and plain text\./), /^Not saved\s/);
+    assert.doesNotMatch(await browser.text(), /Save this/);
+    await browser.shut(view);
+    await browser.shut(picture);
+
+    // Firefox's reader keeps extensions out. The article under it is what can be saved.
+    const essay = `${site.base}reader`;
+    const page = await browser.visit(`about:reader?url=${encodeURIComponent(essay)}`);
+    const reader = await until('the tab in Reader Mode', async () => (await browser.within(async () => (await /** @type {any} */ (globalThis).browser.tabs.query({})).find((/** @type {any} */ tab) => tab.url?.startsWith('about:reader'))?.id)));
+    view = await browser.popup(reader);
+    assert.match(await says(/Madeleine can’t save pages in Reader Mode\. Open the normal page to have it saved\./), /^Not saved\s/);
+    // The article has its label and its rules, as anywhere, and a rule for the website is about the article's website.
+    assert.equal(await browser.firefox.run(() => document.getElementById('never-site').textContent), `Never save ${new URL(site.base).hostname}`);
+    await press('Open the normal page');
+    // On screen it is saved as any page is.
+    await browser.firefox.switchTo(page);
+    await until('/reader to arrive', () => nogon.urls().includes(essay));
+    await browser.shut(page);
+    await browser.shut(view);
+
+    // Like a tab that was open before Madeleine was installed or updated: no script of ours in it. A PDF's viewer is one
+    // once the extension has started again.
+    const scroll = await browser.visit(`${site.base}paper`);
+    await arrives('paper');
+    await browser.restart();
+    view = await browser.popup(await browser.idOf(`${site.base}paper`));
+    assert.match(await says(/Madeleine can’t read this page\. If it was open before Madeleine was installed or updated, reload it\./), /^Not saved\s/);
+    assert.doesNotMatch(await browser.text(), /Save this/);
+    await browser.shut(view);
+    await browser.shut(scroll);
+
+    // A file whose address ends in .pdf needs no script in its page: it can be asked for all the same, whatever its case.
+    const report = `${site.base}report.PDF?file=1`;
+    const file = await browser.visit(report);
+    await arrives('report.PDF?file=1');
+    await browser.restart();
+    view = await browser.popup(await browser.idOf(report));
+    const text = await says(/Madeleine can’t read this page by itself\. If it was open before Madeleine was installed or updated, reload it, or save it now\./);
+    assert.match(text, /^Not saved\s/);
+    assert.deepEqual(await browser.firefox.run(() => [...document.querySelectorAll('#actions button')].map((button) => button.textContent)), ['Save this page'], 'it isn’t called a PDF, for nobody has seen that it is one');
+    const sent = () => nogon.attempts.filter((r) => r.body.document?.url === report).length;
+    const before = sent();
+    await press('Save this page');
+    // While that is under way, the page isn’t called unreadable and the button stays until it is answered.
+    await says(/^Not saved yet/);
+    assert.doesNotMatch(await browser.text(), /can’t read this page/);
+    assert.deepEqual(await browser.firefox.run(() => [...document.querySelectorAll('#actions button')].map((button) => [button.textContent, button.getAttribute('aria-disabled')])), [['Save this page', 'true']]);
+    await says(/^Saved just now/);
+    assert.equal(sent(), before + 1, 'read once more and sent once');
+    await browser.shut(view);
+    await browser.shut(file);
+  });
+
   test('the icon keeps its shape when the toolbar button is drawn', async () => {
     const shape = await browser.within(async () => {
       const image = new Image();

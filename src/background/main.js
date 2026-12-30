@@ -1,7 +1,7 @@
 // Ties Firefox to the queue. Firefox starts this whenever something happens and stops it when nothing
 // does, so every listener has to be registered right away, before anything is awaited.
 
-import { candidates, pageUrl, shown, storedUrl } from '../lib/address.js';
+import { candidates, namesPdf, pageUrl, shown, storedUrl } from '../lib/address.js';
 import { isSkipped } from '../lib/rules.js';
 import { stayAwake } from './awake.js';
 import { opened, searched, taken, takePdf, whyNot } from './capture.js';
@@ -206,7 +206,7 @@ async function saveNow(tab) {
     if (now - start > LOADING) return { ok: false, code: 'loading' };
     await pause(200);
   }
-  if (/\.pdf$/i.test(new URL(url).pathname)) return { ok: (await takePdf(queue, tab, true)).kept };
+  if (namesPdf(url)) return { ok: (await takePdf(queue, tab, true)).kept };
   return { ok: false, code: 'unreadable' };
 }
 
