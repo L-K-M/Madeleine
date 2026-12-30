@@ -57,6 +57,9 @@ const LISTED = 50;
 /** @param {number} ms @returns {Promise<undefined>} */
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms, undefined));
 
+/** How much an item matters beside others. Opened search results are useful history, but never worth delaying a page for. @param {Item} item */
+const importance = (item) => item.kind === 'search' ? 0 : 1;
+
 /** What a newer version keeps from the one it replaces. @param {Item} item @param {Item} older */
 function inherit(item, older) {
   item.added = Math.min(older.added, item.added);
@@ -463,7 +466,7 @@ export class Queue {
   /** Spreads retries a little, so that several browsers don't come back at the same moment. @param {number} seconds */
   #jitter = (seconds) => Math.round(seconds * SECOND * (0.9 + 0.2 * this.out.random()));
 
-  /** What to send next: what the user asked for, then what hasn't failed yet, then the latest. */
+  /** What to send next: what the user asked for, then pages before search history, what hasn't failed yet, then the latest. */
   #next() {
     const now = this.out.now();
     const busy = new Set([...this.sending.values()].map(({ progress }) => progress.url));
@@ -471,7 +474,7 @@ export class Queue {
     let best;
     for (const item of this.items.values()) {
       if (item.failed || item.next > now || busy.has(item.url) || this.#writing.has(item.id)) continue;
-      if (!best || (Number(item.manual) - Number(best.manual) || best.tries - item.tries || item.at - best.at) > 0) best = item;
+      if (!best || (Number(item.manual) - Number(best.manual) || importance(item) - importance(best) || best.tries - item.tries || item.at - best.at) > 0) best = item;
     }
     return best;
   }
@@ -673,7 +676,7 @@ export class Queue {
     return true;
   }
 
-  /** Keeps the queue within bounds. The oldest pages go first, the ones the user asked for last. */
+  /** Keeps the queue within bounds. Search history goes first, then the oldest automatic pages, the ones the user asked for last. */
   #trim() {
     let count = this.items.size;
     let stored = 0;
@@ -682,7 +685,7 @@ export class Queue {
     for (const item of this.items.values()) stored += space(item);
     if (count <= this.out.maxCount && stored <= this.out.maxStored) return;
     const gone = [];
-    for (const item of [...this.items.values()].sort((a, b) => Number(a.manual) - Number(b.manual) || a.at - b.at)) {
+    for (const item of [...this.items.values()].sort((a, b) => importance(a) - importance(b) || Number(a.manual) - Number(b.manual) || a.at - b.at)) {
       if (count <= this.out.maxCount && stored <= this.out.maxStored) break;
       if (this.sending.has(item.id) || this.#writing.has(item.id)) continue;
       this.items.delete(item.id);
